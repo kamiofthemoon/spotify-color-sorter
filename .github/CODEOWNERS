@@ -1,0 +1,7 @@
+# CI workflows, PR template and this file
+/.github/ @kamiofthemoon @ilincasavu @mDeliaa
+
+# Dependencies and linter config
+/requirements.txt @kamiofthemoon @ilincasavu @mDeliaa
+/pyproject.toml @kamiofthemoon @ilincasavu @mDeliaa
+/.pre-commit-config.yaml @kamiofthemoon @ilincasavu @mDeliaa
