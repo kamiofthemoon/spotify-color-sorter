@@ -60,3 +60,21 @@ def test_playlists_skip_null():
     items = [api_playlist(id="p1"), None, api_playlist(id="p2")]
     playlists = SpotifyClient(FakeSpotify(items)).playlists()
     assert [p.id for p in playlists] == ["p1", "p2"]
+
+
+def test_playlist_uris_keeps_every_position():
+    items = [
+        {"item": api_track(uri="spotify:track:a")},
+        {"item": api_track(uri="spotify:track:a")},
+        {"item": api_track(type="episode", uri="spotify:episode:e")},
+        {"item": None},
+        {"item": api_track(is_local=True, uri="spotify:local:x")},
+    ]
+    uris = SpotifyClient(FakeSpotify(items)).playlist_uris("p1")
+    assert uris == [
+        "spotify:track:a",
+        "spotify:track:a",
+        "spotify:episode:e",
+        None,
+        "spotify:local:x",
+    ]
