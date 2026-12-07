@@ -13,6 +13,7 @@ class FakeSpotify:
         ]
         self.posted = []  # (url, payload) of each POST
         self.added = []  # (playlist_id, uris) of each add request
+        self.replaced = []  # (playlist_id, uris) of each replace request
 
     def next(self, page):
         """Return the page after the given one, or None."""
@@ -43,6 +44,10 @@ class FakeSpotify:
     def playlist_add_items(self, playlist_id, items):
         """Record one add request."""
         self.added.append((playlist_id, list(items)))
+
+    def playlist_replace_items(self, playlist_id, items):
+        """Record one replace request."""
+        self.replaced.append((playlist_id, list(items)))
 
 
 def test_user_id():
@@ -109,4 +114,19 @@ def test_add_tracks_in_batches_of_100():
 def test_add_tracks_with_no_uris():
     fake = FakeSpotify([])
     SpotifyClient(fake).add_tracks("p1", [])
+    assert not fake.added
+
+
+def test_replace_tracks_in_batches_of_100():
+    fake = FakeSpotify([])
+    uris = [f"spotify:track:{i}" for i in range(250)]
+    SpotifyClient(fake).replace_tracks("p1", uris)
+    assert fake.replaced == [("p1", uris[:100])]
+    assert [len(batch) for _, batch in fake.added] == [100, 50]
+
+
+def test_replace_tracks_with_no_uris():
+    fake = FakeSpotify([])
+    SpotifyClient(fake).replace_tracks("p1", [])
+    assert fake.replaced == [("p1", [])]
     assert not fake.added
