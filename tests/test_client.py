@@ -14,6 +14,7 @@ class FakeSpotify:
         self.posted = []  # (url, payload) of each POST
         self.added = []  # (playlist_id, uris) of each add request
         self.replaced = []  # (playlist_id, uris) of each replace request
+        self.reordered = []  # keyword arguments of each reorder request
 
     def next(self, page):
         """Return the page after the given one, or None."""
@@ -48,6 +49,11 @@ class FakeSpotify:
     def playlist_replace_items(self, playlist_id, items):
         """Record one replace request."""
         self.replaced.append((playlist_id, list(items)))
+
+    def playlist_reorder_items(self, playlist_id, **kwargs):
+        """Record one reorder request and return a new snapshot."""
+        self.reordered.append((playlist_id, kwargs))
+        return {"snapshot_id": "snap2"}
 
 
 def test_user_id():
@@ -130,3 +136,13 @@ def test_replace_tracks_with_no_uris():
     SpotifyClient(fake).replace_tracks("p1", [])
     assert fake.replaced == [("p1", [])]
     assert not fake.added
+
+
+def test_reorder_sends_positions_and_returns_new_snapshot():
+    fake = FakeSpotify([])
+    new_snapshot = SpotifyClient(fake).reorder(
+        "p1", range_start=0, insert_before=3, snapshot_id="snap1"
+    )
+    assert new_snapshot == "snap2"
+    expected = {"range_start": 0, "insert_before": 3, "snapshot_id": "snap1"}
+    assert fake.reordered == [("p1", expected)]
