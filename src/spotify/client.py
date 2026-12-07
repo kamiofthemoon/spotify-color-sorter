@@ -3,9 +3,12 @@
 import spotipy
 
 from src.spotify.auth import create_spotify
+from src.spotify.models import Playlist, Track, parse_playlist, parse_track
+
+PAGE_SIZE = 50  # max items per request
 
 
-class SpotifyClient:  # pylint: disable=too-few-public-methods
+class SpotifyClient:
     """Wraps spotipy and returns our own data classes instead of raw JSON."""
 
     def __init__(self, sp: spotipy.Spotify | None = None):
@@ -19,6 +22,22 @@ class SpotifyClient:  # pylint: disable=too-few-public-methods
             self._user_id = self._sp.current_user()["id"]
         return self._user_id
 
+    def liked_tracks(self) -> list[Track]:
+        """All usable tracks from Liked Songs."""
+        page = self._sp.current_user_saved_tracks(limit=PAGE_SIZE)
+        return self._parse_tracks(self._all_items(page))
+
+    def playlists(self) -> list[Playlist]:
+        """All playlists in the user's library."""
+        page = self._sp.current_user_playlists(limit=PAGE_SIZE)
+        playlists = [parse_playlist(item) for item in self._all_items(page)]
+        return [p for p in playlists if p is not None]
+
+    def playlist_tracks(self, playlist_id: str) -> list[Track]:
+        """Usable tracks of a playlist, in order."""
+        page = self._sp.playlist_items(playlist_id, limit=PAGE_SIZE)
+        return self._parse_tracks(self._all_items(page))
+
     def _all_items(self, page: dict) -> list[dict]:
         """Follow pagination and return the items of all pages."""
         items = []
@@ -26,3 +45,9 @@ class SpotifyClient:  # pylint: disable=too-few-public-methods
             items.extend(page["items"])
             page = self._sp.next(page)
         return items
+
+    @staticmethod
+    def _parse_tracks(items: list[dict]) -> list[Track]:
+        """Parse page items into Tracks, dropping unusable ones."""
+        tracks = [parse_track(item) for item in items]
+        return [t for t in tracks if t is not None]
