@@ -1,14 +1,15 @@
 from src.spotify.client import SpotifyClient
+from tests.test_models import api_playlist, api_track
 
 
 class FakeSpotify:
-    """Imitates spotipy: three pages of results, linked by 'next'."""
+    """Imitates spotipy: every listing returns the same pages, linked by 'next'."""
 
-    def __init__(self):
+    def __init__(self, items, page_size=2):
+        chunks = [items[i : i + page_size] for i in range(0, len(items), page_size)]
         self.pages = [
-            {"items": [1, 2], "next": "page2"},
-            {"items": [3, 4], "next": "page3"},
-            {"items": [5], "next": None},
+            {"items": chunk, "next": i + 1 < len(chunks)}
+            for i, chunk in enumerate(chunks)
         ]
 
     def next(self, page):
@@ -20,19 +21,42 @@ class FakeSpotify:
         """Return a fixed user."""
         return {"id": "me"}
 
+    def current_user_saved_tracks(self, **_kwargs):
+        """First page of Liked Songs."""
+        return self.pages[0]
 
-def test_all_items_follows_every_page():
-    fake = FakeSpotify()
-    client = SpotifyClient(fake)
-    # pylint: disable-next=protected-access
-    assert client._all_items(fake.pages[0]) == [
-        1,
-        2,
-        3,
-        4,
-        5,
-    ]  # pylint: disable=protected-access
+    def current_user_playlists(self, **_kwargs):
+        """First page of playlists."""
+        return self.pages[0]
+
+    def playlist_items(self, _playlist_id, **_kwargs):
+        """First page of a playlist's items."""
+        return self.pages[0]
 
 
 def test_user_id():
-    assert SpotifyClient(FakeSpotify()).user_id == "me"
+    assert SpotifyClient(FakeSpotify([])).user_id == "me"
+
+
+def test_liked_tracks_reads_all_pages_and_skips_unusable():
+    items = [
+        {"track": api_track(id="t1")},
+        {"track": api_track(id="t2")},
+        {"track": api_track(type="episode")},
+        None,
+        {"track": api_track(id="t3")},
+    ]
+    tracks = SpotifyClient(FakeSpotify(items)).liked_tracks()
+    assert [t.id for t in tracks] == ["t1", "t2", "t3"]
+
+
+def test_playlist_tracks_reads_item_key():
+    items = [{"item": api_track(id="t1")}, {"item": api_track(is_local=True)}]
+    tracks = SpotifyClient(FakeSpotify(items)).playlist_tracks("p1")
+    assert [t.id for t in tracks] == ["t1"]
+
+
+def test_playlists_skip_null():
+    items = [api_playlist(id="p1"), None, api_playlist(id="p2")]
+    playlists = SpotifyClient(FakeSpotify(items)).playlists()
+    assert [p.id for p in playlists] == ["p1", "p2"]
