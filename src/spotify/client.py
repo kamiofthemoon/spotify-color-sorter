@@ -5,7 +5,8 @@ import spotipy
 from src.spotify.auth import create_spotify
 from src.spotify.models import Playlist, Track, parse_playlist, parse_track
 
-PAGE_SIZE = 50  # max items per request
+PAGE_SIZE = 50  # max items per read request
+BATCH_SIZE = 100  # max URIs per write request
 
 
 class SpotifyClient:
@@ -51,6 +52,20 @@ class SpotifyClient:
             item = data.get("item") or data.get("track")
             uris.append(item["uri"] if item else None)
         return uris
+
+    def create_playlist(self, name: str, description: str = "") -> str:
+        """Create a private playlist and return its id."""
+        # spotipy still uses the removed POST /users/{id}/playlists
+        playlist = self._sp._post(  # pylint: disable=protected-access
+            "me/playlists",
+            payload={"name": name, "description": description, "public": False},
+        )
+        return playlist["id"]
+
+    def add_tracks(self, playlist_id: str, uris: list[str]) -> None:
+        """Append tracks to a playlist, 100 per request, in order."""
+        for start in range(0, len(uris), BATCH_SIZE):
+            self._sp.playlist_add_items(playlist_id, uris[start : start + BATCH_SIZE])
 
     def _all_items(self, page: dict) -> list[dict]:
         """Follow pagination and return the items of all pages."""
