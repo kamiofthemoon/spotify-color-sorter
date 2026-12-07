@@ -11,6 +11,8 @@ class FakeSpotify:
             {"items": chunk, "next": i + 1 < len(chunks)}
             for i, chunk in enumerate(chunks)
         ]
+        self.posted = []  # (url, payload) of each POST
+        self.added = []  # (playlist_id, uris) of each add request
 
     def next(self, page):
         """Return the page after the given one, or None."""
@@ -32,6 +34,15 @@ class FakeSpotify:
     def playlist_items(self, _playlist_id, **_kwargs):
         """First page of a playlist's items."""
         return self.pages[0]
+
+    def _post(self, url, payload=None):
+        """Record a POST request and return a created playlist."""
+        self.posted.append((url, payload))
+        return {"id": "new"}
+
+    def playlist_add_items(self, playlist_id, items):
+        """Record one add request."""
+        self.added.append((playlist_id, list(items)))
 
 
 def test_user_id():
@@ -78,3 +89,24 @@ def test_playlist_uris_keeps_every_position():
         None,
         "spotify:local:x",
     ]
+
+
+def test_create_playlist_is_private():
+    fake = FakeSpotify([])
+    assert SpotifyClient(fake).create_playlist("Red", "From Liked Songs") == "new"
+    expected = {"name": "Red", "description": "From Liked Songs", "public": False}
+    assert fake.posted == [("me/playlists", expected)]
+
+
+def test_add_tracks_in_batches_of_100():
+    fake = FakeSpotify([])
+    uris = [f"spotify:track:{i}" for i in range(250)]
+    SpotifyClient(fake).add_tracks("p1", uris)
+    assert [len(batch) for _, batch in fake.added] == [100, 100, 50]
+    assert [uri for _, batch in fake.added for uri in batch] == uris
+
+
+def test_add_tracks_with_no_uris():
+    fake = FakeSpotify([])
+    SpotifyClient(fake).add_tracks("p1", [])
+    assert not fake.added
