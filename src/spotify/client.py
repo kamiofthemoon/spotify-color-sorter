@@ -67,6 +67,11 @@ class SpotifyClient:
         for start in range(0, len(uris), BATCH_SIZE):
             self._sp.playlist_add_items(playlist_id, uris[start : start + BATCH_SIZE])
 
+    def replace_tracks(self, playlist_id: str, uris: list[str]) -> None:
+        """Replace the whole content of a playlist (for generated playlists)."""
+        self._sp.playlist_replace_items(playlist_id, uris[:BATCH_SIZE])
+        self.add_tracks(playlist_id, uris[BATCH_SIZE:])
+
     def _all_items(self, page: dict) -> list[dict]:
         """Follow pagination and return the items of all pages."""
         items = []
