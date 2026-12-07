@@ -72,6 +72,21 @@ class SpotifyClient:
         self._sp.playlist_replace_items(playlist_id, uris[:BATCH_SIZE])
         self.add_tracks(playlist_id, uris[BATCH_SIZE:])
 
+    def reorder(
+        self, playlist_id: str, range_start: int, insert_before: int, snapshot_id: str
+    ) -> str:
+        """Move one item and return the playlist's new snapshot_id.
+
+        insert_before is a position in the order before the move.
+        """
+        result = self._sp.playlist_reorder_items(
+            playlist_id,
+            range_start=range_start,
+            insert_before=insert_before,
+            snapshot_id=snapshot_id,
+        )
+        return result["snapshot_id"]
+
     def _all_items(self, page: dict) -> list[dict]:
         """Follow pagination and return the items of all pages."""
         items = []
