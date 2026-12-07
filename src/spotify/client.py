@@ -38,6 +38,20 @@ class SpotifyClient:
         page = self._sp.playlist_items(playlist_id, limit=PAGE_SIZE)
         return self._parse_tracks(self._all_items(page))
 
+    def playlist_uris(self, playlist_id: str) -> list[str | None]:
+        """URIs of all items in playlist order, for reordering.
+
+        Duplicates, episodes and local files are kept so that positions
+        match the playlist exactly; a null item gives None.
+        """
+        page = self._sp.playlist_items(playlist_id, limit=PAGE_SIZE)
+        uris = []
+        for entry in self._all_items(page):
+            data = entry or {}
+            item = data.get("item") or data.get("track")
+            uris.append(item["uri"] if item else None)
+        return uris
+
     def _all_items(self, page: dict) -> list[dict]:
         """Follow pagination and return the items of all pages."""
         items = []
