@@ -2,6 +2,7 @@
 
 import os
 
+from pathlib import Path
 import spotipy
 from dotenv import load_dotenv
 
@@ -15,6 +16,8 @@ SCOPES = " ".join(
     ]
 )
 
+TOKEN_CACHE = Path(".cache")  # where spotipy saves the login token
+
 
 def create_spotify():
     """Return an authenticated spotipy client; the token is cached in .cache."""
@@ -25,6 +28,14 @@ def create_spotify():
         raise RuntimeError("Missing SPOTIFY_CLIENT_ID or SPOTIFY_REDIRECT_URI in .env")
 
     auth = spotipy.SpotifyPKCE(
-        client_id=client_id, redirect_uri=redirect_uri, scope=SCOPES
+        client_id=client_id,
+        redirect_uri=redirect_uri,
+        scope=SCOPES,
+        cache_path=str(TOKEN_CACHE),
     )
     return spotipy.Spotify(auth_manager=auth)
+
+
+def forget_token() -> None:
+    """Delete the saved Spotify token, so the next login asks again."""
+    TOKEN_CACHE.unlink(missing_ok=True)
