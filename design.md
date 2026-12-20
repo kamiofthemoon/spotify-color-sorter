@@ -18,7 +18,7 @@ The only package that talks to the Spotify Web API. The rest of the app works wi
 
 #### Login (`auth.py`)
 
-`create_spotify()` logs in with Authorization Code + PKCE, so no client secret is needed. It reads `SPOTIFY_CLIENT_ID` and `SPOTIFY_REDIRECT_URI` from `.env` and raises `RuntimeError` if one is missing. The token is saved in `.cache` and refreshed automatically.
+`create_spotify()` logs in with Authorization Code + PKCE, so no client secret is needed. It reads `SPOTIFY_CLIENT_ID` and `SPOTIFY_REDIRECT_URI` from `.env` and raises `RuntimeError` if one is missing. The token is saved in `TOKEN_CACHE` (`.cache`) and refreshed automatically. `forget_token()` deletes it, so the next login asks again.
 
 Requested scopes:
 
@@ -76,7 +76,35 @@ Each call returns the new `snapshot_id`, which is passed to the next call.
 
 ### 2.2 Storage (`src/storage/`)
 
-_To be completed: SQLite connection, palette cache, history of generated and reordered playlists._
+The only package that works with SQLite. The database is the file `data/cache.db` (ignored by git); its tables are described in [section 3](#3-database-schema). Every function receives the connection as its first argument, so tests pass an in-memory database: `connect(":memory:")`.
+
+#### Connection (`database.py`)
+
+| Function | What it does |
+| --- | --- |
+| `connect(path=DB_PATH)` | opens the database, creating the folder, the file and the tables if needed |
+| `init_schema(conn)` | creates the tables if they do not exist; safe to call on every start |
+| `clear_local_data(conn)` | empties all tables (used on log out); the tables stay in place |
+
+The connection is opened with `check_same_thread=False`, because Streamlit runs code on several threads. Rows can be read by column name: `row["palette"]`.
+
+#### Playlist history (`playlist_history.py`)
+
+| Function | What it does |
+| --- | --- |
+| `find_generated(conn, source_id, color_key)` | id of the playlist generated earlier for this source and color, or `None` |
+| `save_generated(conn, source_id, color_key, playlist_id)` | remembers it; replaces the old one if there was one |
+| `save_original_order(conn, playlist_id, uris, snapshot_id)` | saves the order of a playlist before reordering it |
+| `last_original_order(conn, playlist_id)` | the most recently saved order, as a `SavedOrder`, or `None` |
+| `delete_order(conn, order_id)` | deletes a saved order after Undo has restored it |
+
+`SavedOrder` is an immutable data class with `id`, `playlist_id`, `uris` (tuple, `None` for a null item) and `snapshot_id`.
+
+Saved orders work as a **stack**: every reorder adds one, every Undo restores the latest and deletes it. After two reorders, two Undos go back step by step.
+
+#### Palette cache (`palette_cache.py`)
+
+_To be completed._
 
 ### 2.3 Color analysis (`src/colors/`)
 
@@ -88,7 +116,15 @@ _To be completed (`gradient.py`, `reorder.py`): gradient methods, smoothness sco
 
 ### 2.5 Services (`src/services/`)
 
-_To be completed (`analysis.py`, `export.py`): functions called by the UI._
+The only layer the UI calls. It combines the packages below it and never imports Streamlit.
+
+#### Session (`session.py`)
+
+`log_out(conn)` deletes all local data (`clear_local_data`), then the login token (`forget_token`). After calling it, the UI also clears Streamlit's caches (`st.cache_resource.clear()`, `st.cache_data.clear()`), because the client and loaded data are kept in memory too.
+
+#### Analysis and export (`analysis.py`, `export.py`)
+
+_To be completed: functions called by the UI._
 
 ### 2.6 User interface (`src/ui/`, `main.py`)
 
@@ -96,7 +132,15 @@ _To be completed: pages, tabs, shared components, UI flow._
 
 ## 3. Database schema
 
-_To be completed: tables, columns and what each one is used for._
+| Table | Columns | Key | Used for |
+| --- | --- | --- | --- |
+| `albums` | `album_id`, `image_url`, `palette` (JSON), `method`, `created_at` | `album_id` | palette cache: each cover is analyzed once |
+| `generated_playlists` | `source_id`, `color_key`, `spotify_playlist_id`, `created_at` | `(source_id, color_key)` | updating a generated playlist instead of creating a duplicate |
+| `order_snapshots` | `id`, `playlist_id`, `uris` (JSON list), `snapshot_id`, `created_at` | `id` (auto-increment) | original orders of reordered playlists, for Undo |
+
+- `source_id` is `"liked"` for Liked Songs, otherwise a playlist id. `color_key` names what was generated, e.g. `"preset:red"`.
+- The primary key of `generated_playlists` makes the database itself refuse a second playlist for the same source and color.
+- `created_at` is filled in automatically by SQLite.
 
 ## 4. Development workflow
 
@@ -147,6 +191,13 @@ pre-commit install --hook-type commit-msg
 
 - The user's own playlists are reordered with `reorder` (one move at a time), not with `replace_tracks`, because replacing resets every track's "added at" date.
 - `playlist_uris` keeps every position, including episodes, local files and duplicates, because Spotify moves items by position.
+
+**Local data and log out**
+
+- Log out empties the tables instead of deleting `cache.db`: the app keeps one connection open, and an open file cannot be deleted on Windows. `VACUUM` then rewrites the file, so deleted rows do not stay on disk. The Spotify developer policy asks apps to delete user data after the user disconnects.
+- `log_out` deletes the data before the token: if deleting the data fails, the user stays logged in and can try again, instead of being logged out with the data still on disk.
+- `log_out` only removes what is on this computer. It does not revoke the app's access in the user's Spotify account (that is done in the account settings, under "Manage apps"), and the browser may still be logged in to Spotify.
+- The token path is one constant, `TOKEN_CACHE`, used both by `create_spotify()` and `forget_token()`, so log out always deletes the right file.
 
 **Tooling**
 
