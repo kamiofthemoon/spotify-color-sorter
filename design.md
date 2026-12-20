@@ -200,7 +200,32 @@ The last rule extends the SAD, which only describes the 25% threshold and the do
 
 ### 2.4 Sorting (`src/sorting/`)
 
-_To be completed (`gradient.py`, `reorder.py`): gradient methods, smoothness score, minimal reorder plan._
+Pure functions on lists: no Spotify, no database.
+
+#### Gradient (`gradient.py`)
+
+_To be completed: gradient methods and smoothness score._
+
+#### Minimal reorder plan (`reorder.py`)
+
+Plans how to turn a playlist's current order into the gradient order with as few `reorder` calls as possible. Each move is one request to Spotify and keeps the track's "added at" date.
+
+| Name | What it does |
+| --- | --- |
+| `Move` | one `reorder` call: `range_start`, `insert_before` (immutable) |
+| `plan_moves(current, target)` | the fewest moves that turn `current` into `target`; raises `ValueError` if the two lists do not hold the same items |
+| `apply_moves(items, moves)` | the list after the moves, applied one by one like Spotify does; used in tests |
+| `longest_increasing_subsequence(seq)` | indices of a longest strictly increasing subsequence, in O(n log n) |
+
+How `plan_moves` works, for current `[A, B, C, D, E]` and target `[B, C, A, E, D]`:
+
+1. Each current item gets its position in the target: A→2, B→0, C→1, D→4, E→3, so `[2, 0, 1, 4, 3]`.
+2. Items on a longest increasing subsequence of these positions already are in the right order relative to each other, so they stay: `0, 1, 3` (B, C, E).
+3. Every other item (A, D) is moved once, in target order, right before the next item already in place, or right after the last one.
+
+The number of moves is `n − length of the LIS`, the minimum possible without duplicates. For a shuffled playlist of 5000 tracks the plan takes about 0.3 s.
+
+`current` comes from `client.playlist_uris()`, so it may contain duplicates and `None`. The algorithm works on positions, not URIs: the k-th copy of a URI in the current order goes to the k-th position of that URI in the target.
 
 ### 2.5 Services (`src/services/`)
 
@@ -279,6 +304,9 @@ pre-commit install --hook-type commit-msg
 
 - The user's own playlists are reordered with `reorder` (one move at a time), not with `replace_tracks`, because replacing resets every track's "added at" date.
 - `playlist_uris` keeps every position, including episodes, local files and duplicates, because Spotify moves items by position.
+- The plan keeps the longest increasing subsequence in place, so the number of API calls is the minimum `n − LIS`. Sorting the playlist by moving tracks one by one in target order would cost up to `n` calls.
+- The LIS uses binary search (O(n log n)); the simple O(n²) version would take seconds in Python for a few thousand tracks.
+- Duplicates are matched in order of appearance. This always gives the right final order; another matching could sometimes save a move, which is not worth the extra complexity.
 
 **Local data and log out**
 
