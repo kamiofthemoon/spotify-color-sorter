@@ -8,12 +8,15 @@ from skimage.color import rgb2lab  # pylint: disable=no-name-in-module
 from sklearn.cluster import KMeans
 
 
-from src.colors.conversion import LAB, RGB, rgb_to_lab
+from src.colors.conversion import LAB, RGB, rgb_to_lab, rgb_to_hsv
 
 # Increment the version when the algorithm changes to invalidate cached palettes.
 METHOD = "kmeans-v1"
 SIZE = 64  # covers are resized to SIZE x SIZE before clustering
 SEED = 0  # fixed seed: the same cover always gives the same palette
+MIN_ACCENT_SHARE = 0.05  # color needs to cover minimum 5%
+MIN_ACCENT_VALUE = 0.2  # color must not be too dark
+MIN_ACCENT_SATURATION = 0.25  # color has to be enough saturated
 
 
 @dataclass(frozen=True)
@@ -95,4 +98,24 @@ def extract_palette(image: Image.Image, k: int = 5) -> Palette:
     # sort colors by their percentage, from highest to lowest
     colors = sorted(colors, key=lambda color: color.share, reverse=True)
 
-    return Palette(colors=tuple(colors))
+    accent = _pick_accent(colors)
+
+    return Palette(colors=tuple(colors), accent=accent)
+
+
+def _pick_accent(colors: list[PaletteColor]) -> PaletteColor | None:
+    """Most saturated color covering at least 5% and not near-black; None if neutral."""
+    candidates = []
+    for color in colors:
+        _, sat, val = rgb_to_hsv(color.rgb)
+        # very dark colors can be highly saturated but still look black
+        if color.share >= MIN_ACCENT_SHARE and val >= MIN_ACCENT_VALUE:
+            candidates.append((sat, color))
+    if not candidates:
+        return None
+    best_sat, best_color = max(candidates, key=lambda pair: pair[0])
+
+    if best_sat < MIN_ACCENT_SATURATION:
+        return None
+
+    return best_color
