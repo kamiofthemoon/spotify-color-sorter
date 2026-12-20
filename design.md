@@ -108,7 +108,46 @@ _To be completed._
 
 ### 2.3 Color analysis (`src/colors/`)
 
-_To be completed: color conversions, ΔE distance, palette extraction, presets, color picker._
+### 2.3 Color analysis (`src/colors/`)
+
+Pure functions: no Streamlit, no network, no database. Distances are computed in CIELAB, where equal distances look equally different to the eye; RGB does not have this property.
+
+#### Conversions (`conversion.py`)
+
+| Function | What it does |
+| --- | --- |
+| `hex_to_rgb(value)` | `"#d43f3a"` → `(212, 63, 58)`; accepts the value with or without `#`, raises `ValueError` if it does not have 6 digits |
+| `rgb_to_hex(rgb)` | `(212, 63, 58)` → `"#d43f3a"` |
+| `rgb_to_lab(rgb)` | RGB (0–255) to CIELAB (L in 0–100) |
+| `rgb_to_hsv(rgb)` | RGB to hue in degrees (0–360), saturation and value (0–1) |
+
+`RGB` and `LAB` are type aliases for tuples of 3 ints and 3 floats. All functions return plain Python numbers, so results can be saved as JSON.
+
+#### Palette data classes (`extraction.py`)
+
+Both classes are immutable (`frozen=True`).
+
+| Class | Fields |
+| --- | --- |
+| `PaletteColor` | `rgb` (3 ints, 0–255), `lab` (3 floats), `share` (part of the cover, 0–1) |
+| `Palette` | `colors` (tuple of `PaletteColor`, largest share first), `accent` (may be `None`); property `dominant` (the first color) |
+
+`to_dict()` turns a palette into plain types for `json.dumps`; `Palette.from_dict()` does the opposite and turns JSON lists back into tuples, so `Palette.from_dict(json.loads(json.dumps(p.to_dict()))) == p`.
+
+`METHOD = "kmeans-v1"` names the extraction algorithm and its version. The palette cache stores it with each palette; when the algorithm changes, the version goes up and cached palettes are recomputed.
+
+#### Distances (`distance.py`)
+
+| Function | What it does |
+| --- | --- |
+| `delta_e(lab1, lab2)` | perceptual distance ΔE (CIEDE2000, from scikit-image); 0 for the same color, 100 between black and white |
+| `palette_distance(palette, wanted_lab)` | how close a cover is to a color: for each palette color, ΔE to `wanted_lab` plus `SHARE_PENALTY × (1 − share)`; returns the smallest value |
+
+`SHARE_PENALTY = 20` (in ΔE units) makes a cover that is mostly red closer to red than a white cover with a small red detail, even if both reds are identical. Its value may be tuned during the evaluation.
+
+#### Palette extraction, presets and color picker
+
+_To be completed: `extract_palette()`, presets (`presets.py`), color picker (`picker.py`)._
 
 ### 2.4 Sorting (`src/sorting/`)
 
