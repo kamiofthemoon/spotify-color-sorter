@@ -108,8 +108,6 @@ _To be completed._
 
 ### 2.3 Color analysis (`src/colors/`)
 
-### 2.3 Color analysis (`src/colors/`)
-
 Pure functions: no Streamlit, no network, no database. Distances are computed in CIELAB, where equal distances look equally different to the eye; RGB does not have this property.
 
 #### Conversions (`conversion.py`)
@@ -145,9 +143,29 @@ Both classes are immutable (`frozen=True`).
 
 `SHARE_PENALTY = 20` (in ΔE units) makes a cover that is mostly red closer to red than a white cover with a small red detail, even if both reds are identical. Its value may be tuned during the evaluation.
 
-#### Palette extraction, presets and color picker
+#### Palette extraction (`extraction.py`)
 
-_To be completed: `extract_palette()`, presets (`presets.py`), color picker (`picker.py`)._
+`extract_palette(image, k=5)` returns the `Palette` of a cover:
+
+1. The image is converted to RGB (covers can be grayscale or have transparency) and resized to 64×64, which keeps the main colors and makes the clustering fast.
+2. All pixels are converted to CIELAB at once and grouped with k-means (`random_state` fixed, so the same cover always gives the same palette). The number of clusters is at most the number of distinct colors, so a one-color cover gives a one-color palette.
+3. Each cluster becomes a `PaletteColor`: the mean RGB of its pixels and the fraction of pixels in it (`share`). Colors are sorted by share, largest first.
+
+The **accent** is the most saturated palette color that covers at least 5% of the cover and is not near-black (HSV value at least 0.2). If its saturation is below 0.25, the cover is neutral (black, white or gray) and `accent` is `None`. A black cover with a small blue logo therefore has black as its dominant color and blue as its accent.
+
+| Constant | Value | Meaning |
+| --- | --- | --- |
+| `SIZE` | 64 | covers are resized to `SIZE × SIZE` |
+| `SEED` | 0 | k-means seed |
+| `MIN_ACCENT_SHARE` | 0.05 | smallest share an accent can have |
+| `MIN_ACCENT_VALUE` | 0.2 | darker colors look black and cannot be the accent |
+| `MIN_ACCENT_SATURATION` | 0.25 | below it, the cover has no accent |
+
+The thresholds are starting values and may be tuned during the evaluation; changing them means a new `METHOD` version.
+
+#### Presets and color picker
+
+_To be completed: presets (`presets.py`), color picker (`picker.py`)._
 
 ### 2.4 Sorting (`src/sorting/`)
 
