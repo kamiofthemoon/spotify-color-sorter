@@ -132,3 +132,59 @@ def test_no_warning_for_few_colors():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         extract_palette(Image.new("RGB", (300, 300), (0, 0, 255)))
+
+
+BLACK = (0, 0, 0)
+
+
+def _cover(background, fill=None, box=None):
+    """300x300 cover, optionally with a filled rectangle (left, top, right, bottom)."""
+    image = Image.new("RGB", (300, 300), background)
+    if fill is not None:
+        ImageDraw.Draw(image).rectangle(box, fill=fill)
+    return image
+
+
+# a red band on white: white is the dominant color, red the accent
+def test_accent_on_white_background():
+    palette = extract_palette(_two_color_image())
+
+    assert palette.dominant.rgb == WHITE
+    assert palette.accent.rgb == pytest.approx(RED, abs=10)
+
+
+# a small blue logo on black: black is the dominant color, blue the accent
+def test_accent_on_black_background():
+    blue = (30, 60, 220)
+    palette = extract_palette(_cover(BLACK, blue, [100, 100, 199, 189]))
+
+    assert palette.dominant.rgb == BLACK
+    assert palette.accent.rgb == pytest.approx(blue, abs=10)
+
+
+# the accent is always one of the palette colors
+def test_accent_is_a_palette_color():
+    palette = extract_palette(_two_color_image())
+
+    assert palette.accent in palette.colors
+
+
+# a red spot under 5% of the cover is too small to be the accent
+def test_no_accent_for_tiny_spot():
+    palette = extract_palette(_cover(WHITE, RED, [0, 0, 39, 39]))
+
+    assert palette.accent is None
+
+
+# a gray cover has no saturated color
+def test_no_accent_for_gray_cover():
+    palette = extract_palette(_cover((128, 128, 128)))
+
+    assert palette.accent is None
+
+
+# a very dark red looks black, so it cannot be the accent
+def test_no_accent_for_near_black_color():
+    palette = extract_palette(_cover(BLACK, (40, 5, 5), [0, 0, 149, 299]))
+
+    assert palette.accent is None
