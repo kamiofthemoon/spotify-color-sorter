@@ -18,7 +18,7 @@ class PaletteColor:
 
 
 def _color_from_dict(data: dict) -> PaletteColor:
-    """Convert a dictionary into a PaletteColor;  JSON lists become tuples again."""
+    """Convert a dictionary into a PaletteColor; JSON lists become tuples again."""
     return PaletteColor(
         rgb=tuple(data["rgb"]), lab=tuple(data["lab"]), share=data["share"]
     )
@@ -26,7 +26,7 @@ def _color_from_dict(data: dict) -> PaletteColor:
 
 @dataclass(frozen=True)
 class Palette:
-    """Colors of a cover, sorted by share(largest first), plus an optional accent."""
+    """Colors of a cover, sorted by share (largest first), plus an optional accent."""
 
     colors: tuple[PaletteColor, ...]
     accent: PaletteColor | None = None
