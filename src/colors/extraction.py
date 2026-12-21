@@ -1,12 +1,13 @@
 """Palette extraction from album covers."""
 
+import io
 from dataclasses import asdict, dataclass
 
+from colorthief import ColorThief
 import numpy as np
 from PIL import Image
 from skimage.color import rgb2lab  # pylint: disable=no-name-in-module
 from sklearn.cluster import KMeans
-
 
 from src.colors.conversion import LAB, RGB, rgb_to_lab, rgb_to_hsv
 
@@ -113,8 +114,50 @@ def extract_palette(image: Image.Image, k: int = 5) -> Palette:
     return Palette(colors=tuple(colors), accent=accent)
 
 
+def _colorthief_colors(image: Image.Image, k: int) -> list[RGB]:
+    """Up to k distinct colors found by colorthief's median cut, cleaned up."""
+    # colorthief reads files, so the small cover is saved in memory (PNG: lossless)
+    small = image.convert("RGB").resize((SIZE, SIZE))
+    buffer = io.BytesIO()
+    small.save(buffer, format="PNG")
+    buffer.seek(0)
+    raw_colors = ColorThief(buffer).get_palette(color_count=k, quality=1)
+
+    # colorthief pads small palettes with repeated, made-up colors and may return 256
+    colors = [tuple(int(min(value, 255)) for value in color) for color in raw_colors]
+    return list(dict.fromkeys(colors))  # remove duplicates, keep order
+
+
+def extract_palette_colorthief(image: Image.Image, k: int = 5) -> Palette:
+    """Median-cut palette (colorthief), shares by nearest color; evaluation only."""
+    rgb_pixels, lab_pixels = _pixels(image)
+
+    # colorthief ignores near-white pixels and fails if no other pixel is left
+    if (rgb_pixels > COLORTHIEF_WHITE).all():
+        rgb = tuple(int(round(value)) for value in rgb_pixels.mean(axis=0))
+        return Palette(colors=(PaletteColor(rgb=rgb, lab=rgb_to_lab(rgb), share=1.0),))
+
+    colors_rgb = _colorthief_colors(image, k)
+
+    # index of the closest palette color for every pixel (squared distance in Lab)
+    palette_lab = np.array([rgb_to_lab(rgb) for rgb in colors_rgb])
+    differences = lab_pixels[:, None, :] - palette_lab[None, :, :]
+    labels = (differences**2).sum(axis=2).argmin(axis=1)
+
+    colors = []
+    for index, rgb in enumerate(colors_rgb):
+        share = float((labels == index).mean())
+        # padding colors usually get no pixels (or only a few blended border ones)
+        if share == 0:
+            continue
+        colors.append(PaletteColor(rgb=rgb, lab=rgb_to_lab(rgb), share=share))
+
+    colors.sort(key=lambda color: color.share, reverse=True)
+    return Palette(colors=tuple(colors), accent=_pick_accent(colors))
+
+
 def _pick_accent(colors: list[PaletteColor]) -> PaletteColor | None:
-    """Most saturated color covering at least 5% and not near-black; None if neutral."""
+    """Most saturated color covering at least 5% and not near-black, else None."""
     candidates = []
     for color in colors:
         _, sat, val = rgb_to_hsv(color.rgb)
