@@ -163,9 +163,40 @@ The **accent** is the most saturated palette color that covers at least 5% of th
 
 The thresholds are starting values and may be tuned during the evaluation; changing them means a new `METHOD` version.
 
-#### Presets and color picker
+`extract_palette_colorthief(image, k=5)` is a second method, used only by the evaluation: colorthief's median cut finds the colors, and each pixel of the 64×64 cover is assigned to the closest one (squared distance in CIELAB) to get the shares. The result is a `Palette` like the k-means one, with the same accent rule, so the two methods can be compared directly. colorthief has two quirks that the function handles:
 
-_To be completed: presets (`presets.py`), color picker (`picker.py`)._
+- it ignores near-white pixels (all channels above 250), so it fails on an all-white cover; such covers get a single white color instead;
+- it pads small palettes with repeated, made-up colors and may return a channel value of 256; duplicates are removed and values are capped at 255.
+
+Because of the first quirk, colorthief never finds a white background. colorthief also uses a Pillow method that will be removed in Pillow 14 (October 2027).
+
+#### Presets (`presets.py`)
+
+`PRESETS` holds the eleven names used by the UI: `Red`, `Orange`, `Yellow`, `Green`, `Blue`, `Purple`, `Pink`, `Brown`, `Black`, `White`, `Gray`.
+
+`classify_color(rgb)` converts the color to HSV and applies the first rule that matches:
+
+1. value below 0.2 → `Black` (very dark colors look black whatever their hue);
+2. saturation below 0.15 → `White` if value is above 0.85, otherwise `Gray` (neutral colors have no meaningful hue);
+3. orange hue (15–45°) with value below 0.6 → `Brown`;
+4. red hue (below 15° or from 345°) with saturation below 0.5 and value above 0.8 → `Pink`;
+5. otherwise, the hue range:
+
+| Hue (°) | 0–15 | 15–45 | 45–70 | 70–165 | 165–255 | 255–290 | 290–345 | 345–360 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Preset | Red | Orange | Yellow | Green | Blue | Purple | Pink | Red |
+
+`classify_palette(palette, min_share=0.25)` returns the presets of a cover, largest first:
+
+- shares of palette colors with the same preset are added up, so two reds of 15% make a red cover;
+- every preset reaching `min_share` is kept; if none does, the preset of the dominant color is used;
+- the accent's preset is added at the end if it is not already there, so a black cover with a blue logo counts as both `Black` and `Blue`.
+
+The last rule extends the SAD, which only describes the 25% threshold and the dominant color.
+
+#### Color picker (`picker.py`)
+
+`closest_tracks(tracks, palettes, target_rgb, tolerance)` returns the tracks whose `palette_distance` to the chosen color is at most `tolerance` (ΔE), closest first. Tracks without a palette (cover analysis failed) are skipped; tracks with the same distance keep their playlist order. `colors/` imports `Track` only for type hints, so it does not depend on `spotify/` at run time.
 
 ### 2.4 Sorting (`src/sorting/`)
 
