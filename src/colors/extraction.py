@@ -18,6 +18,8 @@ MIN_ACCENT_SHARE = 0.05  # color needs to cover minimum 5%
 MIN_ACCENT_VALUE = 0.2  # color must not be too dark
 MIN_ACCENT_SATURATION = 0.25  # color has to be enough saturated
 
+COLORTHIEF_WHITE = 250  # colorthief skips pixels with all channels above this
+
 
 @dataclass(frozen=True)
 class PaletteColor:
@@ -64,8 +66,8 @@ class Palette:
         return cls(colors=colors, accent=accent)
 
 
-def extract_palette(image: Image.Image, k: int = 5) -> Palette:
-    """Palette of up to k colors: 64x64, k-means in CIELAB, sorted by share."""
+def _pixels(image: Image.Image) -> tuple[np.ndarray, np.ndarray]:
+    """RGB and Lab pixel tables (one row per pixel) of the resized cover."""
     # convert the image to RGB and resize it
     image = image.convert("RGB").resize((SIZE, SIZE))
 
@@ -74,6 +76,14 @@ def extract_palette(image: Image.Image, k: int = 5) -> Palette:
 
     # Convert RGB pixels to LAB
     lab_pixels = rgb2lab(rgb_pixels.reshape(1, -1, 3) / 255).reshape(-1, 3)
+
+    return rgb_pixels, lab_pixels
+
+
+def extract_palette(image: Image.Image, k: int = 5) -> Palette:
+    """Palette of up to k colors: 64x64, k-means in CIELAB, sorted by share."""
+
+    rgb_pixels, lab_pixels = _pixels(image)
 
     # find the number of different colors
     n_colors = min(k, len(np.unique(rgb_pixels, axis=0)))
