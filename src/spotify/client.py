@@ -53,6 +53,10 @@ class SpotifyClient:
             uris.append(item["uri"] if item else None)
         return uris
 
+    def snapshot_id(self, playlist_id: str) -> str:
+        """Current snapshot_id (version) of a playlist."""
+        return self._sp.playlist(playlist_id, fields="snapshot_id")["snapshot_id"]
+
     def create_playlist(self, name: str, description: str = "") -> str:
         """Create a private playlist and return its id."""
         # spotipy still uses the removed POST /users/{id}/playlists
