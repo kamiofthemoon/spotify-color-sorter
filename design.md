@@ -44,6 +44,8 @@ Both classes are immutable (`frozen=True`).
 | `parse_track(entry)` | builds a `Track` from a Liked Songs or playlist item; `None` if the item is unusable |
 | `parse_playlist(item)` | builds a `Playlist`; `None` for a null item |
 
+`LIKED_SONGS_ID = "liked"` is the source id of Liked Songs, which is not a playlist in the API.
+
 A track is **unusable** if it is a podcast episode, a local file, unavailable, or has no cover. It never becomes a `Track`, so the rest of the app does not need to check for these cases.
 
 #### API client (`client.py`)
@@ -57,6 +59,7 @@ A track is **unusable** if it is a podcast episode, a local file, unavailable, o
 | `playlists()` | `list[Playlist]` | all playlists in the library |
 | `playlist_tracks(id)` | `list[Track]` | usable tracks, in order |
 | `playlist_uris(id)` | `list[str \| None]` | every position kept (duplicates, episodes, local files); `None` for a null item |
+| `snapshot_id(id)` | `str` | the playlist's current version, read right before reordering |
 | `create_playlist(name, description="")` | playlist id | always private |
 | `add_tracks(id, uris)` | `None` | appended in batches of 100, in order |
 | `replace_tracks(id, uris)` | `None` | replaces all content; only for generated playlists |
@@ -253,9 +256,43 @@ The only layer the UI calls. It combines the packages below it and never imports
 
 `log_out(conn)` deletes all local data (`clear_local_data`), then the login token (`forget_token`). After calling it, the UI also clears Streamlit's caches (`st.cache_resource.clear()`, `st.cache_data.clear()`), because the client and loaded data are kept in memory too.
 
-#### Analysis and export (`analysis.py`, `export.py`)
+#### Analysis (`analysis.py`)
 
 _To be completed: functions called by the UI._
+
+#### Export (`export.py`)
+
+`Exporter(client, conn)` writes results back to Spotify and remembers what it did in the database. The UI creates it once, with the same client and connection it already has, and calls its methods:
+
+| Method | What it does |
+| --- | --- |
+| `save_as_new(source, color_key, tracks, name)` | saves the tracks as a private playlist and returns its id; a playlist generated earlier from the same source and color is updated instead of creating a duplicate |
+| `reorder_original(source, ordered)` | reorders the source playlist so its tracks follow `ordered`, with the fewest moves |
+| `undo_reorder(source)` | restores the order saved before the last reorder |
+| `can_undo(source)` | `True` if there is a reorder to undo |
+
+`source` is the `Playlist` the tracks come from (`id` is `LIKED_SONGS_ID` for Liked Songs); `tracks` and `ordered` are lists of `Track`. `color_key` names what was generated, e.g. `"Red"` or `"gradient"`.
+
+How `reorder_original` works:
+
+1. The current order is read with `playlist_uris`, every position included.
+2. The target order is the given tracks, followed by the playlist's other items (episodes, local files, unavailable items) in their current order.
+3. `plan_moves` computes the fewest moves; if there are none, nothing is saved or sent.
+4. The current order and `snapshot_id` are saved with `save_original_order`, before the first move.
+5. The moves are sent one by one with `client.reorder`, each with the `snapshot_id` returned by the previous one.
+
+`undo_reorder` takes the last saved order, moves the playlist back to it the same way, then deletes it. Saved orders form a stack, so two Undos go back two reorders.
+
+Invalid requests raise `ValueError` with a message the UI can show (`st.error(str(err))`):
+
+| Case | Method |
+| --- | --- |
+| the source is Liked Songs, which the API cannot reorder | `reorder_original` |
+| a track in `ordered` is no longer in the playlist (it changed since it was loaded) | `reorder_original` |
+| there is nothing to undo | `undo_reorder` |
+| tracks were added to or removed from the playlist after the reorder | `undo_reorder` |
+
+Errors from Spotify itself (for example HTTP 429) arrive as `SpotifyException`.
 
 ### 2.6 User interface (`src/ui/`, `main.py`)
 
@@ -325,6 +362,15 @@ pre-commit install --hook-type commit-msg
 - The plan keeps the longest increasing subsequence in place, so the number of API calls is the minimum `n − LIS`. Sorting the playlist by moving tracks one by one in target order would cost up to `n` calls.
 - The LIS uses binary search (O(n log n)); the simple O(n²) version would take seconds in Python for a few thousand tracks.
 - Duplicates are matched in order of appearance. This always gives the right final order; another matching could sometimes save a move, which is not worth the extra complexity.
+
+**Export**
+
+- `Exporter` is a class, not the separate functions planned in the SAD: the UI creates it once with the client and the database, and its methods take only what the UI already has (the source playlist, the tracks, a name). It is also easy to test with a fake client and an in-memory database.
+- A generated playlist is updated only if it is still in the user's library. "Deleting" a playlist in Spotify only removes it from the library, so updating it would write to a playlist nobody sees; a new one is created instead.
+- When a generated playlist is updated, it keeps its old name: the client has no method to rename playlists yet.
+- The original order is saved before the first move, so a reorder that fails half-way (for example on HTTP 429) can still be undone.
+- `snapshot_id` is read right before reordering, not taken from the `Playlist` loaded earlier, which may be minutes old.
+- Episodes, local files and unavailable items cannot be part of a gradient, so they are moved to the end of the playlist, in their current order.
 
 **Local data and log out**
 
