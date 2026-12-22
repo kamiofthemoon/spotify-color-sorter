@@ -225,7 +225,23 @@ Pure functions on lists: no Spotify, no database.
 
 #### Gradient (`gradient.py`)
 
-_To be completed: gradient methods and smoothness score._
+`order(tracks, palettes, method)` returns the same tracks in gradient order; `smoothness(ordered, palettes)` is the sum of ΔE between the colors of consecutive covers, so lower means smoother. The UI shows it to compare the methods.
+
+Each cover is represented by its accent, or by its dominant color if it has none, so a black cover with a blue logo sits among the blue covers. Tracks are split into three groups and joined in this order:
+
+1. **colorful covers** (with an accent), sorted by the chosen method;
+2. **neutral covers** (no accent: black, white, gray), from dark to light, because their hue means nothing;
+3. **tracks without a palette** (cover analysis failed), in playlist order.
+
+| Method | Function | How it orders |
+| --- | --- | --- |
+| `"Hue"` | `sort_by_hue` | by hue, starting right after the largest gap in the hue circle, so reds near 0° and 360° stay together |
+| `"Step"` | `step_sort` | 8 hue segments of 45°, starting at the same point; lightness goes up in even segments and down in odd ones, so neighbors across segments have similar lightness |
+| `"Nearest neighbor"` | `nearest_neighbor_sort` | a path that starts at the darkest cover and always moves to the closest one left, then is shortened with 2-opt (reversing parts of the path while that makes it shorter) |
+
+All methods take and return a list of `(track, color)` pairs, so `METHODS` maps the names shown in the UI to interchangeable functions.
+
+Nearest neighbor measures distances with the Euclidean distance in CIELAB instead of ΔE: it needs n × n distances, and ΔE would be far too slow for large playlists, while it is accurate enough to find the closest cover. 2-opt runs at most `MAX_TWO_OPT_PASSES = 3` times; even so, ordering 2000 tracks takes about 4 seconds, so the UI should cache the result.
 
 #### Minimal reorder plan (`reorder.py`)
 
