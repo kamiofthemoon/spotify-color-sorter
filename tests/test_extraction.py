@@ -15,7 +15,7 @@ from src.colors.extraction import (
 
 
 def make_palette():
-    """Create a test palette"""
+    """Create a test palette."""
     c1 = PaletteColor(rgb=(255, 0, 0), lab=(53.2, 80.1, 67.2), share=0.6)
 
     c2 = PaletteColor(rgb=(0, 0, 255), lab=(32.3, 79.2, -107.8), share=0.4)

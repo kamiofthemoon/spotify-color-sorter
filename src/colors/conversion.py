@@ -14,7 +14,7 @@ def hex_to_rgb(value: str) -> RGB:
     value = value.lstrip("#")
     if len(value) != 6:
         raise ValueError(f"Invalid HEX color: {value}")
-    # transform each pair of hex digits to an int(base 16)
+    # transform each pair of hex digits to an int (base 16)
     red = value[0:2]
     green = value[2:4]
     blue = value[4:6]
@@ -32,7 +32,7 @@ def rgb_to_hex(rgb: RGB) -> str:
     green = rgb[1]
     blue = rgb[2]
 
-    # 02x: lowercase hex, always 2 digits (eg: 6 -> "06")
+    # 02x: lowercase hex, always 2 digits (e.g. 6 -> "06")
     red_hex = format(red, "02x")
     green_hex = format(green, "02x")
     blue_hex = format(blue, "02x")

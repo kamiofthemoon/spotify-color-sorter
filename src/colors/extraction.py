@@ -15,9 +15,9 @@ from src.colors.conversion import LAB, RGB, rgb_to_lab, rgb_to_hsv
 METHOD = "kmeans-v1"
 SIZE = 64  # covers are resized to SIZE x SIZE before clustering
 SEED = 0  # fixed seed: the same cover always gives the same palette
-MIN_ACCENT_SHARE = 0.05  # color needs to cover minimum 5%
+MIN_ACCENT_SHARE = 0.05  # color must cover at least 5%
 MIN_ACCENT_VALUE = 0.2  # color must not be too dark
-MIN_ACCENT_SATURATION = 0.25  # color has to be enough saturated
+MIN_ACCENT_SATURATION = 0.25  # color must be saturated enough
 
 COLORTHIEF_WHITE = 250  # colorthief skips pixels with all channels above this
 
@@ -32,7 +32,7 @@ class PaletteColor:
 
 
 def _color_from_dict(data: dict) -> PaletteColor:
-    """Convert a dictionary into a PaletteColor;  JSON lists become tuples again."""
+    """Convert a dictionary into a PaletteColor; JSON lists become tuples again."""
     return PaletteColor(
         rgb=tuple(data["rgb"]), lab=tuple(data["lab"]), share=data["share"]
     )
@@ -40,7 +40,7 @@ def _color_from_dict(data: dict) -> PaletteColor:
 
 @dataclass(frozen=True)
 class Palette:
-    """Colors of a cover, sorted by share(largest first), plus an optional accent."""
+    """Colors of a cover, sorted by share (largest first), plus an optional accent."""
 
     colors: tuple[PaletteColor, ...]
     accent: PaletteColor | None = None
@@ -58,7 +58,7 @@ class Palette:
     @classmethod
     def from_dict(cls, data: dict) -> "Palette":
         """Inverse of to_dict; JSON lists become tuples again."""
-        # transform color list in a PaletteColor tuple
+        # transform the color list into a PaletteColor tuple
         colors = tuple(_color_from_dict(color) for color in data["colors"])
         # transform accent, in case it exists
         accent = (
@@ -75,7 +75,7 @@ def _pixels(image: Image.Image) -> tuple[np.ndarray, np.ndarray]:
     # convert the image pixels into a NumPy array
     rgb_pixels = np.asarray(image, dtype=float).reshape(-1, 3)
 
-    # Convert RGB pixels to LAB
+    # convert RGB pixels to LAB
     lab_pixels = rgb2lab(rgb_pixels.reshape(1, -1, 3) / 255).reshape(-1, 3)
 
     return rgb_pixels, lab_pixels
