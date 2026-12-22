@@ -84,8 +84,31 @@ def sort_by_hue(items: list[Item]) -> list[Item]:
     return sorted(items, key=lambda pair: _shifted_hue(pair[1], start))
 
 
+SEGMENTS = 8  # hue circle split into 8 segments of 45 degrees
+
+
+def step_sort(items: list[Item], segments: int = SEGMENTS) -> list[Item]:
+    """Hue segments of 45 degrees, lightness alternating up and down between them."""
+    start = _start_hue(items)
+
+    def step_key(pair):
+        """Segment first, then lightness: up in even segments, down in odd ones."""
+        color = pair[1]
+
+        segment = int(_shifted_hue(color, start) / 360 * segments)
+
+        lightness = color.lab[0]
+
+        # odd segments go from light to dark, so neighbors across segments match
+        if segment % 2 == 1:
+            return (segment, -lightness)
+        return (segment, lightness)
+
+    return sorted(items, key=step_key)
+
+
 # Method names as shown in the UI; every method takes and returns a list of items.
-METHODS = {"Hue": sort_by_hue}
+METHODS = {"Hue": sort_by_hue, "Step": step_sort}
 
 
 def order(
