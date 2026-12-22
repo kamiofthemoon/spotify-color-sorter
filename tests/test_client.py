@@ -55,6 +55,10 @@ class FakeSpotify:
         self.reordered.append((playlist_id, kwargs))
         return {"snapshot_id": "snap2"}
 
+    def playlist(self, _playlist_id, **_kwargs):
+        """Playlist details, here only its snapshot_id."""
+        return {"snapshot_id": "snap1"}
+
 
 def test_user_id():
     assert SpotifyClient(FakeSpotify([])).user_id == "me"
@@ -146,3 +150,7 @@ def test_reorder_sends_positions_and_returns_new_snapshot():
     assert new_snapshot == "snap2"
     expected = {"range_start": 0, "insert_before": 3, "snapshot_id": "snap1"}
     assert fake.reordered == [("p1", expected)]
+
+
+def test_snapshot_id():
+    assert SpotifyClient(FakeSpotify([])).snapshot_id("p1") == "snap1"
