@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 COVER_SIZE = 300  # preferred cover width (px)
+LIKED_SONGS_ID = "liked"  # source id of Liked Songs, which is not a playlist
 
 
 @dataclass(frozen=True)
