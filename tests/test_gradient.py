@@ -1,4 +1,5 @@
 import colorsys
+import random
 
 import pytest
 
@@ -12,6 +13,7 @@ HUES = {"r1": 350, "r2": 5, "g": 120, "b": 240, "r3": 355, "r4": 10}
 REDS = {"r1", "r2", "r3", "r4"}
 # lightness values for the step test, shuffled on purpose
 VALUES = [0.4, 1.0, 0.6, 0.8]
+METHODS = ["Hue", "Step", "Nearest neighbor"]
 
 
 def _make_color(hue, value=1):
@@ -75,7 +77,7 @@ def test_hue_order():
 
 
 # no track is lost or added
-@pytest.mark.parametrize("method", ["Hue", "Step"])
+@pytest.mark.parametrize("method", METHODS)
 def test_order_keeps_the_same_tracks(method):
     tracks, palettes = _setup_data()
 
@@ -85,7 +87,7 @@ def test_order_keeps_the_same_tracks(method):
 
 
 # the four reds stay together, although their hues are on both sides of 0/360
-@pytest.mark.parametrize("method", ["Hue", "Step"])
+@pytest.mark.parametrize("method", METHODS)
 def test_reds_are_not_split(method):
     tracks, palettes = _setup_data()
 
@@ -96,7 +98,7 @@ def test_reds_are_not_split(method):
 
 
 # neutral covers follow the colorful ones, dark to light; tracks without palette last
-@pytest.mark.parametrize("method", ["Hue", "Step"])
+@pytest.mark.parametrize("method", METHODS)
 def test_neutral_and_missing_at_the_end(method):
     tracks, palettes = _setup_data()
 
@@ -106,7 +108,7 @@ def test_neutral_and_missing_at_the_end(method):
 
 
 # an empty playlist gives an empty order
-@pytest.mark.parametrize("method", ["Hue", "Step"])
+@pytest.mark.parametrize("method", METHODS)
 def test_order_empty(method):
     assert not order([], {}, method)
 
@@ -121,8 +123,8 @@ def test_smoothness_single_track():
     assert isinstance(res, float)
 
 
-# both methods are smoother than the original order (Hue 329.2, Step 335.4, vs 382.8)
-@pytest.mark.parametrize("method", ["Hue", "Step"])
+# every method beats the original order (Hue, NN 329.2; Step 335.4; original 382.8)
+@pytest.mark.parametrize("method", METHODS)
 def test_order_is_smoother(method):
     tracks, palettes = _setup_data()
 
@@ -169,3 +171,16 @@ def test_step_segments_are_not_mixed():
     res_ids = _ids(order(tracks, palettes, "Step"))
 
     assert [track_id[0] for track_id in res_ids] == ["g"] * 4 + ["c"] * 4
+
+
+# 40 random hues: the path is much smoother than the original order (261 vs 2228)
+def test_nearest_neighbor_on_random_colors():
+    rng = random.Random(0)
+    palettes = {}
+    for i in range(40):
+        palettes[f"t{i}"] = _palette(_make_color(rng.uniform(0, 360)))
+    tracks = [_make_track(track_id) for track_id in palettes]
+
+    ordered = order(tracks, palettes, "Nearest neighbor")
+
+    assert smoothness(ordered, palettes) < smoothness(tracks, palettes)
