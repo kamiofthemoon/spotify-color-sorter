@@ -1,5 +1,6 @@
 import pytest
 
+from src.sorting.reorder import Move, apply_moves
 from src.services.export import Exporter
 from src.storage.database import connect
 from tests.test_models import make_playlist, make_track
@@ -11,6 +12,8 @@ class FakeClient:
     def __init__(self):
         self.contents = {}  # playlist id -> list of URIs
         self._created = 0  # ids are never reused, like in Spotify
+        self.versions = {}  # playlist id -> number of reorders
+        self.reorder_calls = 0
 
     def playlists(self):
         """Playlists still in the library."""
@@ -23,13 +26,30 @@ class FakeClient:
         self.contents[playlist_id] = []
         return playlist_id
 
-    def add_tracks(self, playlist_id, uris):
+    def add_tracks(self, playlist_id, new_uris):
         """Append URIs."""
-        self.contents[playlist_id].extend(uris)
+        self.contents[playlist_id].extend(new_uris)
 
-    def replace_tracks(self, playlist_id, uris):
+    def replace_tracks(self, playlist_id, new_uris):
         """Replace all URIs."""
-        self.contents[playlist_id] = list(uris)
+        self.contents[playlist_id] = list(new_uris)
+
+    def playlist_uris(self, playlist_id):
+        """All items, in order."""
+        return list(self.contents[playlist_id])
+
+    def snapshot_id(self, playlist_id):
+        """A snapshot id that changes after every reorder."""
+        return f"{playlist_id}-v{self.versions.get(playlist_id, 0)}"
+
+    def reorder(self, playlist_id, range_start, insert_before, snapshot_id):
+        """Move one item, checking the snapshot like Spotify does."""
+        assert snapshot_id == self.snapshot_id(playlist_id), "stale snapshot_id"
+        move = Move(range_start, insert_before)
+        self.contents[playlist_id] = apply_moves(self.contents[playlist_id], [move])
+        self.versions[playlist_id] = self.versions.get(playlist_id, 0) + 1
+        self.reorder_calls += 1
+        return self.snapshot_id(playlist_id)
 
 
 LIKED = make_playlist(id="liked", name="Liked Songs")
@@ -83,3 +103,85 @@ def test_deleted_playlist_is_created_again(exporter, client):
     second = exporter.save_as_new(LIKED, "Red", tracks("b"), "Red")
     assert second != first
     assert client.contents[second] == ["spotify:track:b"]
+
+
+# reorder_original and undo_reorder
+
+
+MIXED = make_playlist(id="mixed")
+
+
+def uris(*ids):
+    """Track URIs for the given ids."""
+    return [f"spotify:track:{track_id}" for track_id in ids]
+
+
+def test_reorder_follows_the_given_order(exporter, client):
+    client.contents["mixed"] = uris("a", "b", "c", "d")
+    exporter.reorder_original(MIXED, tracks("c", "a", "d", "b"))
+    assert client.contents["mixed"] == uris("c", "a", "d", "b")
+
+
+def test_other_items_go_to_the_end(exporter, client):
+    episode = "spotify:episode:e"
+    client.contents["mixed"] = [episode, *uris("a", "b"), None, "spotify:local:x"]
+    exporter.reorder_original(MIXED, tracks("b", "a"))
+    expected = [*uris("b", "a"), episode, None, "spotify:local:x"]
+    assert client.contents["mixed"] == expected
+
+
+def test_reorder_uses_the_fewest_moves(exporter, client):
+    client.contents["mixed"] = uris("a", "b", "c", "d", "e")
+    exporter.reorder_original(MIXED, tracks("b", "c", "a", "e", "d"))
+    assert client.reorder_calls == 2
+
+
+def test_nothing_to_do_saves_nothing(exporter, client):
+    client.contents["mixed"] = uris("a", "b")
+    exporter.reorder_original(MIXED, tracks("a", "b"))
+    assert client.reorder_calls == 0
+    assert not exporter.can_undo(MIXED)
+
+
+def test_undo_restores_the_original_order(exporter, client):
+    original = uris("a", "b", "c", "d")
+    client.contents["mixed"] = list(original)
+    exporter.reorder_original(MIXED, tracks("d", "c", "b", "a"))
+    assert exporter.can_undo(MIXED)
+    exporter.undo_reorder(MIXED)
+    assert client.contents["mixed"] == original
+    assert not exporter.can_undo(MIXED)
+
+
+def test_two_undos_go_back_step_by_step(exporter, client):
+    client.contents["mixed"] = uris("a", "b", "c")
+    exporter.reorder_original(MIXED, tracks("b", "a", "c"))
+    exporter.reorder_original(MIXED, tracks("c", "b", "a"))
+    exporter.undo_reorder(MIXED)
+    assert client.contents["mixed"] == uris("b", "a", "c")
+    exporter.undo_reorder(MIXED)
+    assert client.contents["mixed"] == uris("a", "b", "c")
+
+
+def test_liked_songs_cannot_be_reordered(exporter):
+    with pytest.raises(ValueError):
+        exporter.reorder_original(LIKED, tracks("a"))
+
+
+def test_reorder_refuses_tracks_not_in_the_playlist(exporter, client):
+    client.contents["mixed"] = uris("a", "b")
+    with pytest.raises(ValueError):
+        exporter.reorder_original(MIXED, tracks("a", "z"))
+
+
+def test_undo_refuses_a_changed_playlist(exporter, client):
+    client.contents["mixed"] = uris("a", "b")
+    exporter.reorder_original(MIXED, tracks("b", "a"))
+    client.contents["mixed"].append("spotify:track:new")
+    with pytest.raises(ValueError):
+        exporter.undo_reorder(MIXED)
+
+
+def test_undo_without_reorder_is_refused(exporter):
+    with pytest.raises(ValueError):
+        exporter.undo_reorder(MIXED)
