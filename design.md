@@ -104,7 +104,25 @@ Saved orders work as a **stack**: every reorder adds one, every Undo restores th
 
 #### Palette cache (`palette_cache.py`)
 
-_To be completed._
+Each album cover is analyzed only once; its palette is saved in the `albums` table.
+
+| Function | What it does |
+| --- | --- |
+| `get_palettes(conn, tracks, method)` | cached palettes of the tracks' albums, as `dict[album_id, Palette]`; albums missing from the result need analysis |
+| `save_palettes(conn, tracks, palettes, method)` | saves new palettes (`dict[album_id, Palette]`) in one transaction; replaces an album's old palette |
+
+A cached palette is used only if both are unchanged since it was saved:
+
+- the **cover URL**, because Spotify may change an album's cover;
+- the **method**, `METHOD` from `colors/extraction.py` (e.g. `"kmeans-v1"`), because the palette depends on the extraction algorithm.
+
+Palettes are stored as JSON: `json.dumps(palette.to_dict())`, read back with `Palette.from_dict(json.loads(...))`. Tracks of the same album share one palette.
+
+How `services/analysis.py` uses it:
+
+1. `get_palettes(conn, tracks, METHOD)` gives the palettes already known;
+2. the missing covers are downloaded and analyzed in parallel;
+3. `save_palettes(conn, tracks, new_palettes, METHOD)` saves them, from the main thread.
 
 ### 2.3 Color analysis (`src/colors/`)
 
@@ -314,6 +332,13 @@ pre-commit install --hook-type commit-msg
 - `log_out` deletes the data before the token: if deleting the data fails, the user stays logged in and can try again, instead of being logged out with the data still on disk.
 - `log_out` only removes what is on this computer. It does not revoke the app's access in the user's Spotify account (that is done in the account settings, under "Manage apps"), and the browser may still be logged in to Spotify.
 - The token path is one constant, `TOKEN_CACHE`, used both by `create_spotify()` and `forget_token()`, so log out always deletes the right file.
+
+**Palette cache**
+
+- Palettes are saved with one `commit` for all albums (`save_palettes`), not one per album: every commit writes to disk, which is slow, especially on a Windows drive used from WSL.
+- `get_palettes` reads all cached palettes for the current method in one query and filters them in Python. One query per album would be much slower, and the table holds at most a few thousand rows.
+- Changing `METHOD` invalidates the whole cache without deleting anything: old rows are ignored, then replaced when the covers are analyzed again.
+- Only the main thread writes to the database. The parallel workers in `analysis.py` only download and analyze covers, so a single SQLite connection is enough.
 
 **Tooling**
 
