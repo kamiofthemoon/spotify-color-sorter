@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS albums (
     album_id   TEXT PRIMARY KEY,
     image_url  TEXT NOT NULL,
     palette    TEXT NOT NULL,  -- Palette as JSON
-    method     TEXT NOT NULL,  -- extraction method, e.g. "kmeans"
+    method     TEXT NOT NULL,  -- extraction method, e.g. "kmeans-v1"
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

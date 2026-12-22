@@ -1,8 +1,8 @@
 """Spotify login with Authorization Code + PKCE (no client secret)."""
 
 import os
-
 from pathlib import Path
+
 import spotipy
 from dotenv import load_dotenv
 
