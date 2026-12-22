@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from src.colors.conversion import rgb_to_hsv
 from src.colors.distance import delta_e
 from src.colors.extraction import Palette, PaletteColor
@@ -85,6 +87,7 @@ def sort_by_hue(items: list[Item]) -> list[Item]:
 
 
 SEGMENTS = 8  # hue circle split into 8 segments of 45 degrees
+MAX_TWO_OPT_PASSES = 3  # limits the time spent on large playlists
 
 
 def step_sort(items: list[Item], segments: int = SEGMENTS) -> list[Item]:
@@ -107,8 +110,94 @@ def step_sort(items: list[Item], segments: int = SEGMENTS) -> list[Item]:
     return sorted(items, key=step_key)
 
 
+def _distance_matrix(items: list[Item]) -> np.ndarray:
+    """Euclidean distance in Lab between every pair of items (n x n table)."""
+    lab = []
+    for _, color in items:
+        lab.append(color.lab)
+    lab = np.array(lab)
+
+    # every color minus every color, then the length of each difference
+    differences = lab[:, None, :] - lab[None, :, :]
+    return np.sqrt((differences**2).sum(axis=2))
+
+
+def _darkest_index(items: list[Item]) -> int:
+    """Position of the item with the lowest lightness (L in Lab)."""
+    darkest = 0
+    for i, (_, color) in enumerate(items):
+        if color.lab[0] < items[darkest][1].lab[0]:
+            darkest = i
+    return darkest
+
+
+def _closest(last: int, remaining: set[int], dist: np.ndarray) -> int:
+    """Position, among the remaining ones, of the color closest to last."""
+    closest = None
+    for j in remaining:
+        if closest is None or dist[last][j] < dist[last][closest]:
+            closest = j
+    return closest
+
+
+def _two_opt(path: list[int], dist: np.ndarray) -> list[int]:
+    """Reverse parts of the path while that makes it shorter."""
+    for _ in range(MAX_TWO_OPT_PASSES):
+        improved = False
+        # the first and the last item stay in place
+        for i in range(1, len(path) - 2):
+            for j in range(i + 1, len(path) - 1):
+                a = path[i - 1]
+                b = path[i]
+                c = path[j]
+                d = path[j + 1]
+
+                # reversing path[i..j] replaces edges a-b and c-d with a-c and b-d
+                before = dist[a][b] + dist[c][d]
+                after = dist[a][c] + dist[b][d]
+
+                if after < before:
+                    path[i : j + 1] = path[i : j + 1][::-1]
+                    improved = True
+        # a pass without improvements means the path cannot get shorter this way
+        if not improved:
+            break
+    return path
+
+
+def nearest_neighbor_sort(items: list[Item]) -> list[Item]:
+    """Greedy path through the closest colors, starting from the darkest, then 2-opt."""
+    if len(items) < 3:
+        return list(items)
+
+    # Lab distance, not ΔE: n x n ΔE calls would be far too slow for big playlists
+    dist = _distance_matrix(items)
+
+    # path holds positions in items; the darkest cover goes first
+    path = [_darkest_index(items)]
+    remaining = set(range(len(items)))
+    remaining.remove(path[0])
+
+    # always go to the closest cover not used yet
+    while remaining:
+        next_index = _closest(path[-1], remaining, dist)
+        path.append(next_index)
+        remaining.remove(next_index)
+
+    path = _two_opt(path, dist)
+
+    ordered = []
+    for i in path:
+        ordered.append(items[i])
+    return ordered
+
+
 # Method names as shown in the UI; every method takes and returns a list of items.
-METHODS = {"Hue": sort_by_hue, "Step": step_sort}
+METHODS = {
+    "Hue": sort_by_hue,
+    "Step": step_sort,
+    "Nearest neighbor": nearest_neighbor_sort,
+}
 
 
 def order(
@@ -142,11 +231,11 @@ def smoothness(ordered: list[Track], palettes: dict[str, Palette]) -> float:
             colors.append(_key_color(palette))
 
     # zip(colors, colors[1:]) gives every pair of neighbors
-    neighbours = list(zip(colors, colors[1:]))
+    neighbors = list(zip(colors, colors[1:]))
 
     final_sum = 0.0
 
-    for pair in neighbours:
+    for pair in neighbors:
         c1 = pair[0]
         c2 = pair[1]
 
