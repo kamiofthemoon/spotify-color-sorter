@@ -3,7 +3,13 @@
 import spotipy
 
 from src.spotify.auth import create_spotify
-from src.spotify.models import Playlist, Track, parse_playlist, parse_track
+from src.spotify.models import (
+    Playlist,
+    Track,
+    parse_playlist,
+    parse_track,
+    pick_image_url,
+)
 
 PAGE_SIZE = 50  # max items per read request
 BATCH_SIZE = 100  # max URIs per write request
@@ -56,6 +62,10 @@ class SpotifyClient:
     def snapshot_id(self, playlist_id: str) -> str:
         """Current snapshot_id (version) of a playlist."""
         return self._sp.playlist(playlist_id, fields="snapshot_id")["snapshot_id"]
+
+    def album_image_url(self, album_id: str) -> str | None:
+        """URL of an album's cover, or None if it has none."""
+        return pick_image_url(self._sp.album(album_id).get("images"))
 
     def create_playlist(self, name: str, description: str = "") -> str:
         """Create a private playlist and return its id."""
