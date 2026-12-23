@@ -1,7 +1,12 @@
 import pytest
 
 from src.colors.extraction import Palette, PaletteColor
-from src.colors.presets import PRESETS, classify_color, classify_palette
+from src.colors.presets import (
+    PRESETS,
+    _color_weight,
+    classify_color,
+    classify_palette,
+)
 
 COLOR_CASES = [
     # Red, including a dark red (not brown) and a hue near 360
@@ -142,3 +147,54 @@ def test_classify_palette_does_not_duplicate_accent():
     )
 
     assert classify_palette(palette) == ["Red", "Blue"]
+
+
+# white 85% with a red band of 15%: the default ignores red, weighting keeps it
+def test_weighting_off_by_default():
+    palette = Palette(
+        colors=(
+            _make_color((255, 255, 255), 0.85),
+            _make_color((220, 30, 30), 0.15),
+        )
+    )
+
+    assert classify_palette(palette) == ["White"]
+    assert classify_palette(palette, weight_by_saturation=True) == ["White", "Red"]
+
+
+# a vivid color moves ahead of a larger neutral one
+def test_weighting_puts_vivid_colors_first():
+    palette = Palette(
+        colors=(
+            _make_color((255, 255, 255), 0.66),
+            _make_color((220, 30, 30), 0.34),
+        )
+    )
+
+    assert classify_palette(palette) == ["White", "Red"]
+    assert classify_palette(palette, weight_by_saturation=True) == ["Red", "White"]
+
+
+# a small blue logo on black reaches the threshold once weighted
+def test_weighting_small_logo_on_black():
+    palette = Palette(
+        colors=(
+            _make_color((0, 0, 0), 0.90),
+            _make_color((30, 60, 220), 0.10),
+        )
+    )
+
+    assert "Blue" in classify_palette(palette, weight_by_saturation=True)
+
+
+# an all-white cover stays white (and does not divide by zero)
+def test_weighting_neutral_cover():
+    palette = Palette(colors=(_make_color((255, 255, 255), 1.0),))
+
+    assert classify_palette(palette, weight_by_saturation=True) == ["White"]
+
+
+# a near-black red counts less than a vivid red, although both are saturated
+def test_color_weight_near_black():
+    assert _color_weight((40, 5, 5)) < _color_weight((220, 30, 30))
+    assert _color_weight((255, 255, 255)) == 0.2
