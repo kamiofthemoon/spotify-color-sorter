@@ -1,24 +1,20 @@
-"""Run the UI with mock data, without Spotify or the services.
+"""Run the UI with a fake Spotify account and the real services.
 
-Lets you click through the whole interface locally before the Spotify
-integration and the color/sorting services are ready.
+Needs internet for the demo covers, but no Spotify login.
 
 Run from the project root:
-    PYTHONPATH=. streamlit run scripts/ui_demo.py
+    python -m streamlit run scripts/ui_demo.py
 """
-
-import sys
-import types
-from dataclasses import dataclass, field
 
 import streamlit as st
 
 from src.spotify.models import Playlist, Track
+from src.storage import database
+from src.ui import library_view, playlist_view
 
 PLAYLISTS = [
-    Playlist("liked", "Liked Songs", "", False, 0, None, ""),
-    Playlist("p1", "My mix", "me", False, 6, None, "s1"),
-    Playlist("p2", "Shared with me", "other", False, 6, None, "s2"),
+    Playlist("p1", "My mix", "me", False, 12, None, "s1"),
+    Playlist("p2", "Shared with me", "other", False, 12, None, "s2"),
 ]
 TRACKS = [
     Track(
@@ -30,74 +26,45 @@ TRACKS = [
         album_name=f"Album {i}",
         image_url=f"https://picsum.photos/seed/{i}/300",
     )
-    for i in range(6)
+    for i in range(12)
 ]
 
 
-@dataclass
-class DemoResult:
-    """Stands in for the AnalysisResult the services will return."""
-
-    source: Playlist
-    tracks: list
-    preset_counts: dict
-    preset_tracks: dict
-    palettes: dict = field(default_factory=dict)
-    palette_points: list = field(default_factory=list)
-
-
-class DemoClient:  # pylint: disable=too-few-public-methods
-    """A Spotify client that returns canned playlists."""
+class DemoClient:
+    """A Spotify client that returns canned data."""
 
     user_id = "me"
 
     def playlists(self):
-        """Return the demo playlists (minus Liked Songs, added by the view)."""
-        return PLAYLISTS[1:]
+        """Return the demo playlists."""
+        return PLAYLISTS
+
+    def liked_tracks(self):
+        """Return the demo tracks."""
+        return TRACKS
+
+    def playlist_tracks(self, _playlist_id):
+        """Return the demo tracks, whatever the playlist."""
+        return TRACKS
 
 
-def _install_fake_services() -> None:
-    """Register fake services/colors/sorting modules so the tabs light up."""
-    analysis = types.ModuleType("src.services.analysis")
-    analysis.analyze = lambda client, playlist, on_progress=None: DemoResult(
-        source=playlist,
-        tracks=TRACKS,
-        preset_counts={"Red": 3, "Blue": 2, "Pink": 1},
-        preset_tracks={"Red": TRACKS[:3], "Blue": TRACKS[3:5], "Pink": TRACKS[5:]},
-        palettes={t.album_id: [] for t in TRACKS},
-        palette_points=[(0, 0.8), (210, 0.6), (330, 0.4), (120, 0.5)],
-    )
-    sys.modules["src.services.analysis"] = analysis
-
-    export = types.ModuleType("src.services.export")
-    export.save_as_new = lambda source, key, tracks, name: st.toast(f"Saved {name}")
-    export.reorder_original = lambda source, ordered: st.toast("Reordered")
-    export.undo_reorder = lambda source: st.toast("Undone")
-    sys.modules["src.services.export"] = export
-
-    picker = types.ModuleType("src.colors.picker")
-    picker.closest_tracks = lambda tracks, palettes, rgb, tol: tracks[: 1 + tol // 20]
-    sys.modules["src.colors.picker"] = picker
-
-    gradient = types.ModuleType("src.sorting.gradient")
-    gradient.order = lambda tracks, palettes, method: list(reversed(tracks))
-    gradient.smoothness = lambda ordered, palettes: 42.0
-    sys.modules["src.sorting.gradient"] = gradient
+@st.cache_resource
+def get_connection():
+    """Keep one in-memory database across reruns."""
+    return database.connect(":memory:")
 
 
 def main() -> None:
     """Route between the library and a playlist, like the real main.py."""
-    _install_fake_services()
     st.set_page_config(page_title="UI demo", page_icon="🎨", layout="wide")
-    st.title("🎨 Spotify Color Sorter — UI demo (mock data)")
+    st.title("🎨 Spotify Color Sorter — UI demo (fake account)")
 
-    from src.ui import library_view, playlist_view  # pylint: disable=C0415
-
+    client = DemoClient()
     selected = st.session_state.get("selected")
     if selected is None:
-        library_view.render(DemoClient())
+        library_view.render(client)
     else:
-        playlist_view.render(DemoClient(), selected)
+        playlist_view.render(client, selected, get_connection())
 
 
 main()
