@@ -30,6 +30,8 @@ RED_END = 15
 ORANGE_END = 45
 PINK_END = 345
 
+MIN_WEIGHT = 0.2  # neutral colors still count a little when weighting by saturation
+
 # Upper end of each hue range; red appears twice because hue is a circle.
 HUE_RANGES = [
     (RED_END, "Red"),
@@ -71,18 +73,32 @@ def classify_color(rgb: RGB) -> str:
     return "Red"  # unreachable: hue is always below 360
 
 
-def classify_palette(palette: Palette, min_share: float = 0.25) -> list[str]:
+def classify_palette(
+    palette: Palette, min_share: float = 0.25, weight_by_saturation: bool = False
+) -> list[str]:
     """Presets covering at least min_share of the cover, largest first.
 
     Shares of colors with the same preset are added up. If no preset reaches
     min_share, the preset of the dominant color is used. The accent's preset
     is added at the end if it is not already there.
+
+    With weight_by_saturation, vivid colors count more than neutral ones
+    (used by the evaluation).
     """
     totals = {}
 
     for color in palette.colors:
         preset_name = classify_color(color.rgb)
-        totals[preset_name] = totals.get(preset_name, 0) + color.share
+        contribution = color.share
+        if weight_by_saturation:
+            contribution = color.share * _color_weight(color.rgb)
+        totals[preset_name] = totals.get(preset_name, 0) + contribution
+
+    # weighted contributions no longer add up to 1, so they are scaled back
+    if weight_by_saturation:
+        total = sum(totals.values())
+        for name, value in totals.items():
+            totals[name] = value / total
 
     presets = [name for name, share in totals.items() if share >= min_share]
     presets.sort(key=lambda name: totals[name], reverse=True)
@@ -96,3 +112,10 @@ def classify_palette(palette: Palette, min_share: float = 0.25) -> list[str]:
             presets.append(accent_name)
 
     return presets
+
+
+def _color_weight(rgb: RGB) -> float:
+    """How much a color counts when weighting: MIN_WEIGHT plus its HSV chroma."""
+    _, sat, val = rgb_to_hsv(rgb)
+    # sat * val, not sat alone: near-black colors can have a high saturation
+    return MIN_WEIGHT + sat * val
