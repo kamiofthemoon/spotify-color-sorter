@@ -32,25 +32,17 @@ def _selected_presets(counts: dict[str, int]) -> list[str]:
     return chosen
 
 
-def _create_playlists(result, chosen: list[str]) -> None:
-    """Create one playlist per chosen preset, if the export service exists."""
-    try:
-        from src.services import export  # pylint: disable=import-outside-toplevel
-
-        save_as_new = getattr(export, "save_as_new", None)
-    except ImportError:
-        save_as_new = None
-    if save_as_new is None:
-        st.info("Export service not implemented yet.")
-        return
-
+def _create_playlists(result, exporter, chosen: list[str]) -> None:
+    """Create one playlist per chosen preset."""
     for name in chosen:
         tracks = result.preset_tracks.get(name, [])
-        save_as_new(result.source, name, tracks, f"{result.source.name} · {name}")
+        exporter.save_as_new(
+            result.source, name, tracks, f"{result.source.name} · {name}"
+        )
     st.success(f"Created {len(chosen)} playlist(s).")
 
 
-def render(result) -> None:
+def render(result, exporter) -> None:
     """Show the preset checkboxes and a button to create the playlists."""
     if result is None:
         st.info("Run the analysis first.")
@@ -59,4 +51,4 @@ def render(result) -> None:
     st.write("Pick one or more colors to turn into playlists.")
     chosen = _selected_presets(result.preset_counts)
     if st.button("Create playlists", disabled=not chosen):
-        _create_playlists(result, chosen)
+        _create_playlists(result, exporter, chosen)
