@@ -31,7 +31,7 @@ TRACKS = [
 
 
 class DemoClient:
-    """A Spotify client that returns canned data."""
+    """A Spotify client that returns canned data and fakes every write."""
 
     user_id = "me"
 
@@ -46,6 +46,28 @@ class DemoClient:
     def playlist_tracks(self, _playlist_id):
         """Return the demo tracks, whatever the playlist."""
         return TRACKS
+
+    def playlist_uris(self, _playlist_id):
+        """Return the demo track URIs in order."""
+        return [track.uri for track in TRACKS]
+
+    def snapshot_id(self, _playlist_id):
+        """Return a fixed snapshot id."""
+        return "demo"
+
+    def create_playlist(self, _name, _description=""):
+        """Pretend to create a playlist and return a fixed id."""
+        return "demo_new"
+
+    def add_tracks(self, _playlist_id, _uris):
+        """Pretend to add tracks."""
+
+    def replace_tracks(self, _playlist_id, _uris):
+        """Pretend to replace a playlist's tracks."""
+
+    def reorder(self, _playlist_id, _range_start, _insert_before, _snapshot_id):
+        """Pretend to move one track and return a fixed snapshot id."""
+        return "demo"
 
 
 @st.cache_resource
