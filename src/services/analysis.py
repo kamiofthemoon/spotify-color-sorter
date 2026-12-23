@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+import io
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 
+import requests
+from PIL import Image
+
 from src.colors.conversion import rgb_to_hsv
-from src.colors.extraction import Palette, PaletteColor
+from src.colors.extraction import Palette, PaletteColor, extract_palette
 from src.colors.presets import PRESETS, classify_palette
 from src.spotify.models import Playlist, Track
+
+DOWNLOAD_TIMEOUT = 10  # seconds to wait for one cover
+MAX_WORKERS = 8  # covers downloaded at the same time
 
 
 @dataclass(frozen=True)
@@ -74,3 +83,57 @@ def _palette_points(
         points.append((hue, saturation))
 
     return points
+
+
+def download_image(url: str) -> Image.Image:
+    """Download a cover from Spotify's image CDN; it is never saved to disk."""
+    # send the request to the server
+    response = requests.get(url, timeout=DOWNLOAD_TIMEOUT)
+    # an error status (404, 500...) raises instead of reading an error page
+    response.raise_for_status()
+    return Image.open(io.BytesIO(response.content))
+
+
+def _analyze_cover(url: str) -> Palette | None:
+    """Palette of one cover, or None if it cannot be downloaded or read."""
+    try:
+        image = download_image(url)
+        # the image is decoded here, so a broken file fails inside the try
+        return extract_palette(image)
+    except (requests.RequestException, OSError):
+        # OSError also covers corrupted or truncated images that Pillow cannot read
+        return None
+
+
+def _analyze_covers(
+    tracks: list[Track], on_progress: Callable[[int, int], None] | None = None
+) -> dict[str, Palette]:
+    """Palettes of the tracks' albums, analyzed in parallel; failed ones left out."""
+    # one download per album: tracks of the same album share a cover
+    covers = {}
+
+    for track in tracks:
+        covers[track.album_id] = track.image_url
+
+    palettes = {}
+    total = len(covers)
+
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+        # each future is a palette still being computed in another thread
+        futures = {}
+        for album_id, url in covers.items():
+            future = executor.submit(_analyze_cover, url)  # start execution
+            futures[future] = album_id
+
+        # results arrive in the order they finish; this loop runs in the caller's
+        # thread, so on_progress can safely update Streamlit
+        done = 0  # number of albums for which analysis has finished
+        for future in as_completed(futures):
+            done += 1
+            palette = future.result()
+            if palette is not None:
+                palettes[futures[future]] = palette
+            if on_progress is not None:
+                on_progress(done, total)
+
+    return palettes
