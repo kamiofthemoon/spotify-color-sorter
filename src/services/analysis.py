@@ -3,17 +3,24 @@
 from __future__ import annotations
 
 import io
+import sqlite3
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import requests
 from PIL import Image
 
 from src.colors.conversion import rgb_to_hsv
-from src.colors.extraction import Palette, PaletteColor, extract_palette
 from src.colors.presets import PRESETS, classify_palette
-from src.spotify.models import Playlist, Track
+from src.colors.extraction import METHOD, Palette, PaletteColor, extract_palette
+from src.spotify.models import LIKED_SONGS_ID, Playlist, Track
+from src.storage.palette_cache import get_palettes, save_palettes
+
+# SpotifyClient is only needed for type hints; tests pass a fake client.
+if TYPE_CHECKING:
+    from src.spotify.client import SpotifyClient
 
 DOWNLOAD_TIMEOUT = 10  # seconds to wait for one cover
 MAX_WORKERS = 8  # covers downloaded at the same time
@@ -137,3 +144,51 @@ def _analyze_covers(
                 on_progress(done, total)
 
     return palettes
+
+
+def load_tracks(client: SpotifyClient, playlist: Playlist) -> list[Track]:
+    """Tracks of Liked Songs or of a playlist."""
+    # Liked Songs is not a real playlist in the API, so it has its own call
+    if playlist.id == LIKED_SONGS_ID:
+        return client.liked_tracks()
+    return client.playlist_tracks(playlist.id)
+
+
+def analyze(
+    client: SpotifyClient,
+    playlist: Playlist,
+    conn: sqlite3.Connection,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> AnalysisResult:
+    """Tracks, palettes (from the cache or analyzed now), presets and chart points."""
+    tracks = load_tracks(client, playlist)
+
+    # palettes already known: same cover URL and same extraction method
+    palettes = get_palettes(conn, tracks, METHOD)
+
+    # only the tracks whose album is not in the cache need their cover analyzed
+    missing = []
+    for track in tracks:
+        if track.album_id not in palettes:
+            missing.append(track)
+
+    new_palettes = _analyze_covers(missing, on_progress)
+
+    # saved here, in the main thread, after all analysis threads have finished;
+    # failed covers are not saved, so they are tried again next time
+    if new_palettes:
+        save_palettes(conn, missing, new_palettes, METHOD)
+
+    palettes.update(new_palettes)
+
+    preset_counts, preset_tracks = _group_by_preset(tracks, palettes)
+    palette_points = _palette_points(tracks, palettes)
+
+    return AnalysisResult(
+        source=playlist,
+        tracks=tracks,
+        palettes=palettes,
+        preset_counts=preset_counts,
+        preset_tracks=preset_tracks,
+        palette_points=palette_points,
+    )
