@@ -5,22 +5,14 @@ from streamlit.testing.v1 import AppTest
 
 
 def _script():
-    import sys
-    import types
-
     import streamlit as st
 
-    from src.spotify.models import Playlist
     from src.ui import presets_tab
-    from tests.fakes import make_result, make_tracks
+    from tests.fakes import FakeExporter, make_playlist, make_result, make_tracks
 
-    saved = st.session_state.setdefault("saved", [])
-    export = types.ModuleType("src.services.export")
-    export.save_as_new = lambda source, key, tracks, name: saved.append(name)
-    sys.modules["src.services.export"] = export
-
-    source = Playlist("p1", "My mix", "me", False, 6, None, "s1")
-    presets_tab.render(make_result(source, make_tracks(6)))
+    exporter = st.session_state.setdefault("exporter", FakeExporter())
+    result = make_result(make_playlist(), make_tracks(6))
+    presets_tab.render(result, exporter)
 
 
 def _run() -> AppTest:
@@ -45,4 +37,4 @@ def test_choosing_a_preset_creates_a_playlist():
     app.checkbox[0].check().run()  # Red
     create = [b for b in app.button if b.label == "Create playlists"][0]
     create.click().run()
-    assert app.session_state["saved"] == ["My mix · Red"]
+    assert app.session_state["exporter"].saved == [("Red", "My mix · Red")]

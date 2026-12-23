@@ -50,3 +50,17 @@ class FakeClient:  # pylint: disable=too-few-public-methods
     def playlists(self):
         """Return the canned playlists."""
         return self._playlists
+
+
+class FakeExporter:  # pylint: disable=too-few-public-methods
+    """Stands in for Exporter and records what the tabs ask it to save."""
+
+    def __init__(self):
+        self.saved = []  # (color_key, playlist name) of each save_as_new
+
+    def save_as_new(
+        self, source, color_key, tracks, name
+    ):  # pylint: disable=unused-argument
+        """Record one save and return a fake playlist id."""
+        self.saved.append((color_key, name))
+        return "new"
