@@ -59,6 +59,15 @@ class FakeSpotify:
         """Playlist details, here only its snapshot_id."""
         return {"snapshot_id": "snap1"}
 
+    def album(self, _album_id):
+        """Album details, here only its cover in two sizes."""
+        return {
+            "images": [
+                {"url": "big", "width": 640},
+                {"url": "medium", "width": 300},
+            ]
+        }
+
 
 def test_user_id():
     assert SpotifyClient(FakeSpotify([])).user_id == "me"
@@ -154,3 +163,7 @@ def test_reorder_sends_positions_and_returns_new_snapshot():
 
 def test_snapshot_id():
     assert SpotifyClient(FakeSpotify([])).snapshot_id("p1") == "snap1"
+
+
+def test_album_image_url():
+    assert SpotifyClient(FakeSpotify([])).album_image_url("a1") == "medium"
