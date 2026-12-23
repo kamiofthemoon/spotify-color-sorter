@@ -433,4 +433,21 @@ pre-commit install --hook-type commit-msg
 
 ## 6. Evaluation results
 
-_To be completed: k-means vs. median cut, with and without saturation weighting, on the labeled covers in `data/labels.csv`._
+The palette extraction and the color presets were evaluated on 100 album covers labeled by hand in `data/labels.csv` (one to three presets per cover). The labels are used only for evaluation and never by the application. The evaluation is run with `python -m scripts.evaluate`.
+
+Four variants were compared: k-means and median cut extraction, each classified with and without saturation weighting. Two scores are reported for each variant. Accuracy is the share of covers whose predicted presets match the labels exactly. Overlap is the mean Jaccard index between predicted and labeled presets, which also gives credit for partly correct predictions.
+
+| Variant | Accuracy | Overlap |
+|---|---|---|
+| k-means | 17.0% | 46.5% |
+| k-means + saturation weighting | 21.0% | 48.0% |
+| median cut | 20.0% | 44.9% |
+| median cut + saturation weighting | 20.0% | 43.3% |
+
+Exact accuracy is low because most covers have two or three labeled presets, so one missing or extra preset makes the whole cover count as wrong. Overlap is the more informative score.
+
+K-means with saturation weighting scores best on both measures, but the differences between variants are only a few covers out of 100 and are not conclusive. Weighting helps k-means mostly by reducing the cases where Black is predicted but not labeled (12 to 8).
+
+The most frequent mistakes come from the preset thresholds rather than from the extraction: Black is often predicted in addition to the labeled colors, dark grays are classified as Black, light browns as Orange, and, with median cut, whites as Gray. Red and Orange have only 5 labeled covers each, so their results are not reliable.
+
+Decision: the application keeps k-means extraction and classifies without weighting. The gain from weighting is too small to be conclusive on 100 covers, so it stays available as an option of `classify_palette` (`weight_by_saturation=True`). Weighting is applied at classification time, so the cached palettes are not affected and the extraction version (`METHOD`) did not change. Possible next steps are tuning the Black, Brown and White thresholds and labeling more covers, especially for the less frequent presets.
