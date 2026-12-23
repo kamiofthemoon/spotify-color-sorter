@@ -1,7 +1,7 @@
 """Compare palette extraction methods on manually labeled covers.
 
 Run from the project root:
-    python scripts/evaluate.py
+    python -m scripts.evaluate
 """
 
 import csv
