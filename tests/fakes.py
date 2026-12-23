@@ -1,7 +1,6 @@
-"""Mock data and fakes for the UI tests (no Spotify, no services)."""
+"""Mock data and fakes for the UI tests (no Spotify, no network)."""
 
-from dataclasses import dataclass, field
-
+from src.services.analysis import AnalysisResult
 from src.spotify.models import Playlist, Track
 
 
@@ -23,26 +22,19 @@ def make_tracks(count: int) -> list[Track]:
     return [make_track(i) for i in range(count)]
 
 
-@dataclass
-class FakeResult:
-    """Stands in for the AnalysisResult that services/analysis will return."""
-
-    source: Playlist
-    tracks: list
-    preset_counts: dict
-    preset_tracks: dict
-    palettes: dict = field(default_factory=dict)
-    palette_points: list = field(default_factory=list)
+def make_playlist() -> Playlist:
+    """A playlist owned by the fake user."""
+    return Playlist("p1", "My mix", "me", False, 6, None, "s1")
 
 
-def make_result(source: Playlist, tracks: list) -> FakeResult:
-    """A ready AnalysisResult built from the given tracks."""
-    return FakeResult(
+def make_result(source: Playlist, tracks: list[Track]) -> AnalysisResult:
+    """A ready AnalysisResult built from the given tracks, without palettes."""
+    return AnalysisResult(
         source=source,
         tracks=tracks,
+        palettes={},
         preset_counts={"Red": 3, "Blue": 2, "Pink": 1, "Green": 0},
         preset_tracks={"Red": tracks[:3], "Blue": tracks[3:5], "Pink": tracks[5:6]},
-        palettes={t.album_id: [] for t in tracks},
         palette_points=[(0, 0.8), (210, 0.6), (330, 0.4)],
     )
 
