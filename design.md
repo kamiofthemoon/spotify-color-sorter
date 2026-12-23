@@ -274,7 +274,29 @@ The only layer the UI calls. It combines the packages below it and never imports
 
 #### Analysis (`analysis.py`)
 
-_To be completed: functions called by the UI._
+`analyze(client, playlist, conn, on_progress=None)` returns an `AnalysisResult` with everything the playlist tabs need:
+
+| Field | Type | Used by |
+| --- | --- | --- |
+| `source` | `Playlist` | all tabs |
+| `tracks` | `list[Track]` | all tabs |
+| `palettes` | `dict[str, Palette]`, by `album_id` | Color picker, Gradient |
+| `preset_counts` | `dict[str, int]`, every preset in the order of `PRESETS` | Presets |
+| `preset_tracks` | `dict[str, list[Track]]`; a track can belong to several presets | Presets |
+| `palette_points` | `list[tuple[float, float]]`, (hue, saturation) of each track's cover | Overview |
+
+How it works:
+
+1. `load_tracks` reads Liked Songs (`playlist.id == LIKED_SONGS_ID`) or the playlist.
+2. `get_palettes(conn, tracks, METHOD)` gives the palettes already in the cache.
+3. The covers of the other albums are downloaded and analyzed in parallel (`MAX_WORKERS = 8` threads, `DOWNLOAD_TIMEOUT = 10` s per cover), one per album. Covers are kept in memory only and never saved.
+4. `on_progress(done, total)` is called after each analyzed album, from the caller's thread, so it can update `st.progress`. Albums found in the cache are not counted.
+5. The new palettes are saved with `save_palettes`, in the main thread, after all analysis threads have finished.
+6. Presets come from `classify_palette`, chart points from each cover's accent (or dominant color, if it has no accent).
+
+A cover that cannot be downloaded or read is left out: its tracks have no palette, no preset and no chart point, and the gradient puts them at the end. It is not saved in the cache, so it is tried again on the next analysis. Errors from Spotify itself (for example HTTP 429) are not caught and reach the UI as `SpotifyException`.
+
+`download_image(url)` is public, so the evaluation script can reuse it.
 
 #### Export (`export.py`)
 
