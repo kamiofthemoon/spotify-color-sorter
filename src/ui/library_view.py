@@ -3,13 +3,13 @@
 import streamlit as st
 
 from src.spotify.client import SpotifyClient
-from src.spotify.models import Playlist
+from src.spotify.models import LIKED_SONGS_ID, Playlist
 
 COLUMNS = 4
 
 # A stand-in for Liked Songs, which is not a real playlist in the API.
 LIKED_SONGS = Playlist(
-    id="liked",
+    id=LIKED_SONGS_ID,
     name="Liked Songs",
     owner_id="",
     collaborative=False,
@@ -23,8 +23,8 @@ def _open(playlist: Playlist, user_id: str) -> None:
     """Draw one playlist card with an Open button, disabled if read-only."""
     st.subheader(playlist.name)
     if playlist.image_url:
-        st.image(playlist.image_url, use_container_width=True)
-    can_open = playlist is LIKED_SONGS or playlist.can_modify(user_id)
+        st.image(playlist.image_url, width="stretch")
+    can_open = playlist.id == LIKED_SONGS_ID or playlist.can_modify(user_id)
     if st.button("Open", key=f"playlist_{playlist.id}", disabled=not can_open):
         st.session_state.selected = playlist
         st.rerun()
