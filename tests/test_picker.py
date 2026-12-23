@@ -1,22 +1,9 @@
 from src.colors.conversion import rgb_to_lab
 from src.colors.extraction import Palette, PaletteColor
 from src.colors.picker import closest_tracks
-from src.spotify.models import Track
+from tests.helpers import make_track
 
 RED = (255, 0, 0)
-
-
-def _track(track_id, album_id):
-    """Track for tests; only id and album_id matter to the picker."""
-    return Track(
-        id=track_id,
-        uri=f"spotify:track:{track_id}",
-        name=f"Track {track_id}",
-        artists=("Test Artist",),
-        album_id=album_id,
-        album_name=f"Album {album_id}",
-        image_url="https://example.com/cover.jpg",
-    )
 
 
 def _palette(*colors):
@@ -36,12 +23,12 @@ def _setup_data():
         "blue": _palette(((0, 0, 255), 1.0)),  # 52.88
     }
     tracks = [
-        _track("t1", "blue"),
-        _track("t2", "dark_red"),
-        _track("t3", "red"),
-        _track("t4", "white_red"),
-        _track("t5", "missing"),  # no palette
-        _track("t6", "red"),  # same album as t3
+        make_track("t1", "blue"),
+        make_track("t2", "dark_red"),
+        make_track("t3", "red"),
+        make_track("t4", "white_red"),
+        make_track("t5", "missing"),  # no palette
+        make_track("t6", "red"),  # same album as t3
     ]
     return tracks, palettes
 

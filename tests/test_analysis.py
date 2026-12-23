@@ -12,24 +12,12 @@ from src.services.analysis import (
     _palette_points,
     analyze,
 )
-from src.spotify.models import LIKED_SONGS_ID, Playlist, Track
+from src.spotify.models import LIKED_SONGS_ID, Playlist
 from src.storage.database import connect
+from tests.helpers import make_track
 
 RED = (220, 30, 30)
 BLUE = (30, 60, 220)
-
-
-def _track(track_id, album_id, image_url="https://example.com/cover.jpg"):
-    """Track for tests; only id, album_id and image_url matter to the analysis."""
-    return Track(
-        id=track_id,
-        uri=f"spotify:track:{track_id}",
-        name=f"Track {track_id}",
-        artists=("Test Artist",),
-        album_id=album_id,
-        album_name=f"Album {album_id}",
-        image_url=image_url,
-    )
 
 
 def _color(rgb, share):
@@ -51,11 +39,11 @@ def _setup_data():
         "white": Palette(colors=(_color((255, 255, 255), 1.0),)),
     }
     tracks = [
-        _track("t1", "red"),
-        _track("t2", "black_logo"),
-        _track("t3", "white"),
-        _track("t4", "red"),  # same album as t1
-        _track("t5", "missing"),  # no palette
+        make_track("t1", "red"),
+        make_track("t2", "black_logo"),
+        make_track("t3", "white"),
+        make_track("t4", "red"),  # same album as t1
+        make_track("t5", "missing"),  # no palette
     ]
     return tracks, palettes
 
@@ -148,11 +136,11 @@ def _fake_download(url):
 def _cover_tracks():
     """Five tracks on four albums: two good covers, one offline, one broken."""
     return [
-        _track("t1", "a1", "blue"),
-        _track("t2", "a2", "red"),
-        _track("t3", "a1", "blue"),  # same album as t1
-        _track("t4", "a3", "offline"),
-        _track("t5", "a4", "broken"),
+        make_track("t1", "a1", "blue"),
+        make_track("t2", "a2", "red"),
+        make_track("t3", "a1", "blue"),  # same album as t1
+        make_track("t4", "a3", "offline"),
+        make_track("t5", "a4", "broken"),
     ]
 
 
