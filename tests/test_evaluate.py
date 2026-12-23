@@ -1,8 +1,21 @@
-"""Tests for the evaluation scores in scripts/evaluate.py."""
+"""Tests for scripts/evaluate.py."""
 
 import pytest
+from PIL import Image
 
-from scripts.evaluate import NONE, confusions, jaccard, read_labels, summarize
+from scripts import evaluate as evaluate_module
+from scripts.evaluate import (
+    NONE,
+    VARIANTS,
+    confusions,
+    evaluate,
+    jaccard,
+    load_cover,
+    predict,
+    print_summary,
+    read_labels,
+    summarize,
+)
 
 HEADER = "album_id,album_name,artist,spotify_url,expected_colors\n"
 
@@ -95,3 +108,81 @@ def test_summarize_scores():
 
 def test_summarize_no_pairs():
     assert summarize([]) == {"accuracy": 0.0, "overlap": 0.0, "confusions": []}
+
+
+RED = (220, 30, 30)
+BLUE = (30, 60, 220)
+
+
+class _FakeClient:  # pylint: disable=too-few-public-methods
+    """Spotify client stand-in: album id -> made-up cover URL."""
+
+    def __init__(self, urls):
+        self.urls = urls
+
+    def album_image_url(self, album_id):
+        """Made-up URL of the album, or None like an album without a cover."""
+        return self.urls.get(album_id)
+
+
+def _fake_download(url):
+    """Solid image chosen by URL; "broken" fails like a bad download."""
+    if url == "broken":
+        raise OSError("not an image")
+    if url == "red":
+        return Image.new("RGB", (64, 64), RED)
+    return Image.new("RGB", (64, 64), BLUE)
+
+
+def _row(album_id, expected):
+    return {
+        "album_id": album_id,
+        "album_name": f"Album {album_id}",
+        "expected": expected,
+    }
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch):
+    # evaluate.py has its own copy of the name, so it is replaced there
+    monkeypatch.setattr(evaluate_module, "download_image", _fake_download)
+
+
+def test_predict_has_every_variant():
+    assert set(predict(Image.new("RGB", (64, 64), RED))) == set(VARIANTS)
+
+
+def test_predict_solid_red():
+    for presets in predict(Image.new("RGB", (64, 64), RED)).values():
+        assert presets == {"Red"}
+
+
+def test_load_cover_returns_image():
+    assert load_cover(_FakeClient({"a1": "red"}), "a1").size == (64, 64)
+
+
+def test_load_cover_without_url():
+    assert load_cover(_FakeClient({}), "a1") is None
+
+
+def test_load_cover_broken_image():
+    assert load_cover(_FakeClient({"a1": "broken"}), "a1") is None
+
+
+def test_evaluate_pairs_and_failed(capsys):
+    client = _FakeClient({"a1": "red", "a2": "blue"})
+    rows = [_row("a1", {"Red"}), _row("a2", {"Blue"}), _row("a3", {"Green"})]
+    results, failed = evaluate(rows, client)
+    assert failed == ["Album a3"]
+    for name in VARIANTS:
+        assert results[name] == [({"Red"}, {"Red"}), ({"Blue"}, {"Blue"})]
+    assert "3/3 Album a3" in capsys.readouterr().out
+
+
+def test_print_summary_output(capsys):
+    pairs = [({"Brown"}, {"Orange"}), ({"Red"}, {"Red"})]
+    print_summary({name: pairs for name in VARIANTS}, ["Album X"])
+    out = capsys.readouterr().out
+    assert out.count("50.0%") == 2 * len(VARIANTS)
+    assert "Brown -> Orange: 1" in out
+    assert "Skipped 1 covers: Album X" in out
