@@ -7,8 +7,12 @@ Run from the project root:
 import csv
 from collections import Counter
 
+import requests
+
 from src.colors.extraction import extract_palette, extract_palette_colorthief
-from src.colors.presets import PRESETS
+from src.colors.presets import PRESETS, classify_palette
+from src.services.analysis import download_image
+from src.spotify.client import SpotifyClient
 
 LABELS = "data/labels.csv"
 NONE = "none"  # no preset, in a confusion pair
@@ -92,3 +96,72 @@ def summarize(pairs):
         "overlap": total_overlap / total,
         "confusions": counter.most_common(5),
     }
+
+
+def predict(image):
+    """Predicted presets of one cover, for each of the four variants."""
+    predictions = {}
+    for name, extract in EXTRACTORS.items():
+        # the palette is extracted once; weighting only changes the classification
+        palette = extract(image)
+        predictions[name] = set(classify_palette(palette))
+        predictions[name + " + saturation"] = set(
+            classify_palette(palette, weight_by_saturation=True)
+        )
+    return predictions
+
+
+def load_cover(client, album_id):
+    """Cover image of an album, or None if it has no cover or cannot be downloaded."""
+    url = client.album_image_url(album_id)
+    if url is None:
+        return None
+    try:
+        return download_image(url)
+    except (requests.RequestException, OSError):
+        return None
+
+
+def evaluate(rows, client):
+    """(expected, predicted) pairs per variant, and the albums that failed."""
+    results = {name: [] for name in VARIANTS}
+    failed = []
+    for i, row in enumerate(rows, start=1):
+        print(f"{i}/{len(rows)} {row['album_name']}")
+        image = load_cover(client, row["album_id"])
+
+        # a missing cover is counted, not scored
+        if image is None:
+            failed.append(row["album_name"])
+            continue
+
+        predictions = predict(image)
+        for name in VARIANTS:
+            results[name].append((row["expected"], predictions[name]))
+    return results, failed
+
+
+def print_summary(results, failed):
+    """Print accuracy, overlap and frequent confusions of each variant."""
+    print(f"\n{'Variant':<26} {'Accuracy':>8} {'Overlap':>8}")
+    for name in VARIANTS:
+        summary = summarize(results[name])
+        print(f"{name:<26} {summary['accuracy']:>8.1%} {summary['overlap']:>8.1%}")
+        # the most frequent mistakes, indented under their variant
+        for (expected, predicted), count in summary["confusions"]:
+            print(f"    {expected} -> {predicted}: {count}")
+
+    if failed:
+        print(f"\nSkipped {len(failed)} covers: {', '.join(failed)}")
+
+
+def main():
+    """Run every variant on the labeled covers and print the scores."""
+    client = SpotifyClient()
+    rows = read_labels(LABELS)
+    results, failed = evaluate(rows, client)
+    print_summary(results, failed)
+
+
+if __name__ == "__main__":
+    main()
