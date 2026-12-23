@@ -6,8 +6,14 @@ from src.colors.conversion import rgb_to_lab
 from src.colors.extraction import Palette, PaletteColor
 from src.colors.presets import PRESETS
 from src.services import analysis
-from src.services.analysis import _analyze_covers, _group_by_preset, _palette_points
-from src.spotify.models import Track
+from src.services.analysis import (
+    _analyze_covers,
+    _group_by_preset,
+    _palette_points,
+    analyze,
+)
+from src.spotify.models import LIKED_SONGS_ID, Playlist, Track
+from src.storage.database import connect
 
 RED = (220, 30, 30)
 BLUE = (30, 60, 220)
@@ -191,3 +197,123 @@ def test_analyze_covers_reports_progress(monkeypatch):
 # an empty playlist needs no downloads
 def test_analyze_covers_empty():
     assert not _analyze_covers([])
+
+
+class _FakeClient:
+    """Stands in for SpotifyClient; remembers which tracks were asked for."""
+
+    def __init__(self, tracks):
+        self.tracks = tracks
+        self.calls = []
+
+    def liked_tracks(self):
+        """Tracks of Liked Songs."""
+        self.calls.append(LIKED_SONGS_ID)
+        return self.tracks
+
+    def playlist_tracks(self, playlist_id):
+        """Tracks of a playlist."""
+        self.calls.append(playlist_id)
+        return self.tracks
+
+
+def _playlist(playlist_id):
+    """Playlist for tests; only the id matters to the analysis."""
+    return Playlist(
+        id=playlist_id,
+        name="Test mix",
+        owner_id="me",
+        collaborative=False,
+        track_count=5,
+        image_url=None,
+        snapshot_id="s1",
+    )
+
+
+# a normal playlist is read with playlist_tracks
+def test_analyze_reads_playlist_tracks(monkeypatch):
+    monkeypatch.setattr(analysis, "download_image", _fake_download)
+    client = _FakeClient(_cover_tracks())
+
+    analyze(client, _playlist("p1"), connect(":memory:"))
+
+    assert client.calls == ["p1"]
+
+
+# Liked Songs is not a real playlist, so it has its own call
+def test_analyze_reads_liked_songs(monkeypatch):
+    monkeypatch.setattr(analysis, "download_image", _fake_download)
+    client = _FakeClient(_cover_tracks())
+
+    analyze(client, _playlist(LIKED_SONGS_ID), connect(":memory:"))
+
+    assert client.calls == [LIKED_SONGS_ID]
+
+
+# the result holds everything the tabs need
+def test_analyze_result(monkeypatch):
+    monkeypatch.setattr(analysis, "download_image", _fake_download)
+    playlist = _playlist("p1")
+
+    result = analyze(_FakeClient(_cover_tracks()), playlist, connect(":memory:"))
+
+    assert result.source == playlist
+    assert _ids(result.tracks) == ["t1", "t2", "t3", "t4", "t5"]
+    assert sorted(result.palettes) == ["a1", "a2"]
+    # t1 and t3 share the blue album
+    assert result.preset_counts["Blue"] == 2
+    assert result.preset_counts["Red"] == 1
+    # one point per track with a palette: t1, t2, t3
+    assert len(result.palette_points) == 3
+
+
+# the first analysis downloads every album and reports progress for each
+def test_analyze_first_run_progress(monkeypatch):
+    monkeypatch.setattr(analysis, "download_image", _fake_download)
+    calls = []
+
+    analyze(
+        _FakeClient(_cover_tracks()),
+        _playlist("p1"),
+        connect(":memory:"),
+        on_progress=lambda done, total: calls.append((done, total)),
+    )
+
+    assert calls == [(1, 4), (2, 4), (3, 4), (4, 4)]
+
+
+# only the palettes that were found are saved; failed covers are not
+def test_analyze_saves_only_found_palettes(monkeypatch):
+    monkeypatch.setattr(analysis, "download_image", _fake_download)
+    conn = connect(":memory:")
+
+    analyze(_FakeClient(_cover_tracks()), _playlist("p1"), conn)
+
+    assert conn.execute("SELECT COUNT(*) FROM albums").fetchone()[0] == 2
+
+
+# the second analysis takes the palettes from the cache and retries failed covers
+def test_analyze_uses_cache_on_second_run(monkeypatch):
+    urls = []
+
+    def counting_download(url):
+        urls.append(url)
+        return _fake_download(url)
+
+    monkeypatch.setattr(analysis, "download_image", counting_download)
+    conn = connect(":memory:")
+    client = _FakeClient(_cover_tracks())
+    first = analyze(client, _playlist("p1"), conn)
+
+    urls.clear()
+    calls = []
+    second = analyze(
+        client,
+        _playlist("p1"),
+        conn,
+        on_progress=lambda done, total: calls.append((done, total)),
+    )
+
+    assert sorted(urls) == ["broken", "offline"]
+    assert calls == [(1, 2), (2, 2)]
+    assert second.palettes == first.palettes
