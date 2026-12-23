@@ -1,17 +1,20 @@
 import pytest
+import requests
+from PIL import Image, UnidentifiedImageError
 
 from src.colors.conversion import rgb_to_lab
 from src.colors.extraction import Palette, PaletteColor
 from src.colors.presets import PRESETS
-from src.services.analysis import _group_by_preset, _palette_points
+from src.services import analysis
+from src.services.analysis import _analyze_covers, _group_by_preset, _palette_points
 from src.spotify.models import Track
 
 RED = (220, 30, 30)
 BLUE = (30, 60, 220)
 
 
-def _track(track_id, album_id):
-    """Track for tests; only id and album_id matter to the analysis."""
+def _track(track_id, album_id, image_url="https://example.com/cover.jpg"):
+    """Track for tests; only id, album_id and image_url matter to the analysis."""
     return Track(
         id=track_id,
         uri=f"spotify:track:{track_id}",
@@ -19,7 +22,7 @@ def _track(track_id, album_id):
         artists=("Test Artist",),
         album_id=album_id,
         album_name=f"Album {album_id}",
-        image_url="https://example.com/cover.jpg",
+        image_url=image_url,
     )
 
 
@@ -122,3 +125,69 @@ def test_palette_point_uses_accent():
 
     assert hue == pytest.approx(231, abs=1)
     assert saturation > 0.5
+
+
+def _fake_download(url):
+    """Stands in for download_image: the URL says what happens."""
+    if url == "blue":
+        return Image.new("RGB", (300, 300), (0, 0, 255))
+    if url == "red":
+        return Image.new("RGB", (300, 300), (255, 0, 0))
+    if url == "offline":
+        raise requests.ConnectionError("offline")
+    # any other url: a file that is not an image
+    raise UnidentifiedImageError("broken")
+
+
+def _cover_tracks():
+    """Five tracks on four albums: two good covers, one offline, one broken."""
+    return [
+        _track("t1", "a1", "blue"),
+        _track("t2", "a2", "red"),
+        _track("t3", "a1", "blue"),  # same album as t1
+        _track("t4", "a3", "offline"),
+        _track("t5", "a4", "broken"),
+    ]
+
+
+# failed covers are left out, without stopping the analysis
+def test_analyze_covers_skips_failed_covers(monkeypatch):
+    monkeypatch.setattr(analysis, "download_image", _fake_download)
+
+    palettes = _analyze_covers(_cover_tracks())
+
+    assert sorted(palettes) == ["a1", "a2"]
+    assert palettes["a1"].dominant.rgb == (0, 0, 255)
+    assert palettes["a2"].dominant.rgb == (255, 0, 0)
+
+
+# tracks of the same album share one download
+def test_analyze_covers_downloads_each_album_once(monkeypatch):
+    urls = []
+
+    def counting_download(url):
+        urls.append(url)
+        return _fake_download(url)
+
+    monkeypatch.setattr(analysis, "download_image", counting_download)
+
+    _analyze_covers(_cover_tracks())
+
+    assert sorted(urls) == ["blue", "broken", "offline", "red"]
+
+
+# progress is reported once per album, counting up to the total
+def test_analyze_covers_reports_progress(monkeypatch):
+    monkeypatch.setattr(analysis, "download_image", _fake_download)
+    calls = []
+
+    _analyze_covers(
+        _cover_tracks(), on_progress=lambda done, total: calls.append((done, total))
+    )
+
+    assert calls == [(1, 4), (2, 4), (3, 4), (4, 4)]
+
+
+# an empty playlist needs no downloads
+def test_analyze_covers_empty():
+    assert not _analyze_covers([])
