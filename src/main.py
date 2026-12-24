@@ -67,18 +67,25 @@ def _log_out(conn: sqlite3.Connection) -> None:
     st.rerun()
 
 
+def _header(conn: sqlite3.Connection) -> None:
+    """Show the title on the left and Log out on the right, on one line."""
+    with st.container(
+        horizontal=True,
+        horizontal_alignment="distribute",
+        vertical_alignment="center",
+    ):
+        st.title(f"{PAGE_ICON} {PAGE_TITLE}", width="content")
+        if st.button("Log out"):
+            _log_out(conn)
+
+
 def main() -> None:
     """Set up the page and show it."""
     st.set_page_config(page_title=PAGE_TITLE, page_icon=PAGE_ICON, layout="wide")
 
-    title_col, logout_col = st.columns([5, 1])
-    title_col.title(f"{PAGE_ICON} {PAGE_TITLE}")
-
-    client = connect()
     conn = get_connection()
-    if logout_col.button("Log out"):
-        _log_out(conn)
-    show_page(client, conn)
+    _header(conn)
+    show_page(connect(), conn)
 
 
 if __name__ == "__main__":
