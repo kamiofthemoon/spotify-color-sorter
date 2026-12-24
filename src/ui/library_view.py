@@ -7,7 +7,6 @@ from src.spotify.models import LIKED_SONGS_ID, Playlist
 
 COLUMNS = 6
 NAME_LIMIT = 36  # up to two lines; the fixed-height name zone keeps cards aligned
-COVER_HEIGHT = 160  # dedicated space for the cover, so all cards line up
 NAME_HEIGHT = 55  # dedicated space for the name, so 1- or 2-line names align
 PLAYLIST_URL = "https://open.spotify.com/playlist/{playlist_id}"
 LIKED_SONGS_URL = "https://open.spotify.com/collection/tracks"
@@ -48,11 +47,10 @@ def _details(playlist: Playlist) -> str:
 def _card(playlist: Playlist) -> None:
     """Draw one playlist card: cover, name, track count and the two buttons."""
     with st.container(border=True):
-        with st.container(height=COVER_HEIGHT, border=False):
-            if playlist.image_url:
-                st.image(playlist.image_url, width="stretch")
-            else:
-                st.markdown("# 💚")  # Liked Songs has no cover
+        if playlist.image_url:
+            st.image(playlist.image_url, width="stretch")
+        else:
+            st.markdown("# 💚")  # Liked Songs has no cover
         with st.container(height=NAME_HEIGHT, border=False):
             st.markdown(f"**{_short(playlist.name)}**")
         st.caption(_details(playlist))
