@@ -4,9 +4,9 @@ import streamlit as st
 
 from src.spotify.client import SpotifyClient
 from src.spotify.models import LIKED_SONGS_ID, Playlist
-from src.ui.components import card
+from src.ui.components import card, grid_cells
 
-COLUMNS = 7
+COLUMNS = 6
 PLAYLIST_URL = "https://open.spotify.com/playlist/{playlist_id}"
 LIKED_SONGS_URL = "https://open.spotify.com/collection/tracks"
 
@@ -52,8 +52,6 @@ def render(client: SpotifyClient) -> None:
     """Show Liked Songs and all playlists as cards; any can be opened."""
     st.header("Your library")
     playlists = [LIKED_SONGS] + client.playlists()
-    for start in range(0, len(playlists), COLUMNS):
-        row = playlists[start : start + COLUMNS]
-        for cell, playlist in zip(st.columns(COLUMNS), row):
-            with cell:
-                _card(playlist)
+    for cell, playlist in grid_cells(playlists, COLUMNS):
+        with cell:
+            _card(playlist)
