@@ -88,6 +88,8 @@ def main() -> None:
     except (spotipy.SpotifyOauthError, requests.RequestException):
         st.error("Cannot reach Spotify. Check your connection and try again.")
 
+    st.caption("Content provided by Spotify")
+
 
 if __name__ == "__main__":
     main()

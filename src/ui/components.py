@@ -24,14 +24,16 @@ def cover_grid(tracks: list[Track], columns: int = 5) -> None:
 
 
 def cover_strip(tracks: list[Track]) -> None:
-    """Show covers in a single horizontal row, as a gradient preview."""
+    """Show covers in a single horizontal row, each linking to its track."""
     cells = st.columns(len(tracks)) if tracks else []
     for cell, track in zip(cells, tracks):
-        cell.image(track.image_url, width="stretch")
+        url = TRACK_URL.format(track_id=track.id)
+        cell.image(track.image_url, width="stretch", link=url)
 
 
 def save_form(default_name: str) -> tuple[str, bool]:
     """Show an editable name and a save button; return (name, confirmed)."""
     name = st.text_input("Playlist name", value=default_name)
-    confirmed = st.button("Save", disabled=not name.strip())
+    # the key keeps the Save buttons of different tabs apart
+    confirmed = st.button("Save", key=f"save_{default_name}", disabled=not name.strip())
     return name.strip(), confirmed
