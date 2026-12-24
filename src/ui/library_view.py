@@ -6,7 +6,7 @@ from src.spotify.client import SpotifyClient
 from src.spotify.models import LIKED_SONGS_ID, Playlist
 from src.ui.components import card
 
-COLUMNS = 6
+COLUMNS = 7
 PLAYLIST_URL = "https://open.spotify.com/playlist/{playlist_id}"
 LIKED_SONGS_URL = "https://open.spotify.com/collection/tracks"
 
