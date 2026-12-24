@@ -6,8 +6,15 @@ from src.spotify.client import SpotifyClient
 from src.spotify.models import LIKED_SONGS_ID, Playlist
 
 COLUMNS = 8
+NAME_LIMIT = 40  # keep names to about two lines
 PLAYLIST_URL = "https://open.spotify.com/playlist/{playlist_id}"
 LIKED_SONGS_URL = "https://open.spotify.com/collection/tracks"
+
+
+def _short(name: str) -> str:
+    """Cut a long name to about two lines, ending with an ellipsis."""
+    return name if len(name) <= NAME_LIMIT else name[: NAME_LIMIT - 1] + "…"
+
 
 # A stand-in for Liked Songs, which is not a real playlist in the API.
 LIKED_SONGS = Playlist(
@@ -29,17 +36,18 @@ def _spotify_url(playlist: Playlist) -> str:
 
 
 def _buttons(cell, playlist: Playlist) -> None:
-    """Draw 'Open' (sort it here) and 'Listen' (open it on Spotify)."""
-    if cell.button("Open", key=f"open_{playlist.id}", width="stretch"):
+    """Draw 'Open' and 'Listen' side by side inside one cell."""
+    open_col, listen_col = cell.columns(2)
+    if open_col.button("Open", key=f"open_{playlist.id}", width="stretch"):
         st.session_state.selected = playlist
         st.rerun()
-    cell.link_button("Listen", _spotify_url(playlist), width="stretch")
+    listen_col.link_button("Listen", _spotify_url(playlist), width="stretch")
 
 
 def _playlist_row(playlists: list[Playlist]) -> None:
     """Draw one row: names, then covers, then the buttons, each aligned."""
     for cell, playlist in zip(st.columns(COLUMNS), playlists):
-        cell.caption(playlist.name)
+        cell.caption(_short(playlist.name))
     for cell, playlist in zip(st.columns(COLUMNS), playlists):
         if playlist.image_url:
             cell.image(playlist.image_url, width="stretch")
