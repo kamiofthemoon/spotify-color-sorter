@@ -9,7 +9,7 @@ def _script():
     from tests.fakes import FakeExporter, make_playlist, make_result, make_tracks
 
     result = make_result(make_playlist(), make_tracks(6))
-    overview_tab.render(result, FakeExporter())
+    overview_tab.render(result, FakeExporter(), True)
 
 
 def _run() -> AppTest:
@@ -27,6 +27,6 @@ def test_overview_shows_the_three_sections():
     assert headers == ["Covers", "Tracks per preset", "Color wheel"]
 
 
-def test_overview_shows_one_open_button_per_track():
+def test_overview_links_each_cover_to_its_album():
     app = _run()
-    assert len(app.button) == 6
+    assert len(app.link_button) == 6

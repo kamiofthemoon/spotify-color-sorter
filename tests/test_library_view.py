@@ -32,13 +32,15 @@ def test_library_renders_without_error():
     assert app.session_state["rendered"]
 
 
-def test_read_only_playlist_button_is_disabled():
+def test_every_playlist_can_be_opened():
     app = _run()
-    # buttons: Liked Songs, Mine, Read only, Collab -> only "Read only" disabled
-    assert [button.disabled for button in app.button] == [False, False, True, False]
+    # Liked Songs + 3 playlists, including ones the user cannot modify
+    assert len(app.button) == 4
+    assert not any(button.disabled for button in app.button)
 
 
-def test_opening_a_playlist_sets_session_state():
+def test_opening_a_read_only_playlist_sets_session_state():
     app = _run()
-    app.button[1].click().run()  # "Mine"
-    assert app.session_state["selected"].id == "p1"
+    # "Read only" belongs to someone else; opening it must still work
+    app.button(key="playlist_p2").click().run()
+    assert app.session_state["selected"].id == "p2"

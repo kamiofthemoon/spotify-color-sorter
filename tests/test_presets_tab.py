@@ -1,5 +1,5 @@
 # AppTest.from_function serializes only the function body, so every import
-# must live inside the function;
+# must live inside the function; that trips import-outside-toplevel here.
 # pylint: disable=import-outside-toplevel
 from streamlit.testing.v1 import AppTest
 
@@ -12,7 +12,7 @@ def _script():
 
     exporter = st.session_state.setdefault("exporter", FakeExporter())
     result = make_result(make_playlist(), make_tracks(6))
-    presets_tab.render(result, exporter)
+    presets_tab.render(result, exporter, True)
 
 
 def _run() -> AppTest:

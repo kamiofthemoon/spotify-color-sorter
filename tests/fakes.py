@@ -52,11 +52,15 @@ class FakeClient:  # pylint: disable=too-few-public-methods
         return self._playlists
 
 
-class FakeExporter:  # pylint: disable=too-few-public-methods
-    """Stands in for Exporter and records what the tabs ask it to save."""
+class FakeExporter:
+    """Stands in for Exporter and records what the tabs ask it to do."""
 
-    def __init__(self):
-        self.saved = []  # (color_key, playlist name) of each save_as_new
+    def __init__(self, reorder_error: str | None = None, undoable: bool = False):
+        self.saved = []  # (color_key, name) of each save_as_new
+        self.reordered = []  # each reordered source
+        self.undone = []  # each undone source
+        self._reorder_error = reorder_error  # message to raise, or None
+        self._undoable = undoable
 
     def save_as_new(
         self, source, color_key, tracks, name
@@ -64,3 +68,17 @@ class FakeExporter:  # pylint: disable=too-few-public-methods
         """Record one save and return a fake playlist id."""
         self.saved.append((color_key, name))
         return "new"
+
+    def reorder_original(self, source, ordered):  # pylint: disable=unused-argument
+        """Record a reorder, or raise the configured error."""
+        if self._reorder_error is not None:
+            raise ValueError(self._reorder_error)
+        self.reordered.append(source)
+
+    def can_undo(self, source):  # pylint: disable=unused-argument
+        """True if a reorder can be undone."""
+        return self._undoable
+
+    def undo_reorder(self, source):
+        """Record an undo."""
+        self.undone.append(source)
