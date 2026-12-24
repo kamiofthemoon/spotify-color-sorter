@@ -24,7 +24,7 @@ def test_overview_renders_without_error():
 def test_overview_shows_the_three_sections():
     app = _run()
     headers = [sub.value for sub in app.subheader]
-    assert headers == ["Covers", "Tracks per preset", "Color wheel"]
+    assert headers == ["Tracks per preset", "Color wheel", "Covers"]
 
 
 def test_overview_links_each_cover_to_its_album():
