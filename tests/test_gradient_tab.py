@@ -1,57 +1,50 @@
-# AppTest.from_function serializes only the function body, so every import
-# must live inside the function; that trips import-outside-toplevel here.
-# pylint: disable=import-outside-toplevel
-from streamlit.testing.v1 import AppTest
+from src.spotify.models import LIKED_SONGS_ID
+from src.ui import gradient_tab
+from tests.fakes import FakeExporter, find_button, make_result, run_app
+from tests.test_models import make_playlist
 
 
-def _script():
-    import streamlit as st
-
-    from src.ui import gradient_tab
-    from tests.fakes import make_playlist, make_result, make_tracks
-
-    exporter = st.session_state["exporter"]
-    result = make_result(make_playlist(), make_tracks(6))
-    gradient_tab.render(result, exporter, True)
+def _open_reorder(exporter):
+    """The tab with "Reorder original" chosen."""
+    app = run_app(gradient_tab.render, make_result(), exporter, True)
+    return app.radio[1].set_value("Reorder original").run()
 
 
-def _run(exporter) -> AppTest:
-    app = AppTest.from_function(_script, default_timeout=30)
-    app.session_state["exporter"] = exporter
-    return app.run()
+def test_gradient_is_saved_as_a_new_playlist(exporter):
+    app = run_app(gradient_tab.render, make_result(), exporter, True)
+    find_button(app, "Save").click().run()
+    assert exporter.saved == [("gradient", "My mix · gradient")]
 
 
-def _reorder_button(app):
-    return [b for b in app.button if b.label == "Reorder original playlist"][0]
+def test_reorder_needs_confirmation(exporter):
+    app = _open_reorder(exporter)
+    assert find_button(app, "Reorder original playlist").disabled
 
 
-def test_reorder_button_disabled_until_confirmed():
-    from tests.fakes import FakeExporter
-
-    app = _run(FakeExporter())
-    app.radio[1].set_value("Reorder original").run()  # "Save as" -> reorder
-    assert _reorder_button(app).disabled
-
-
-def test_reorder_happens_after_confirmation():
-    from tests.fakes import FakeExporter
-
-    exporter = FakeExporter()
-    app = _run(exporter)
-    app.radio[1].set_value("Reorder original").run()
-    app.checkbox[0].check().run()  # confirm
-    _reorder_button(app).click().run()
-    assert not app.exception
-    assert len(exporter.reordered) == 1
-
-
-def test_a_changed_playlist_shows_a_message_not_a_crash():
-    from tests.fakes import FakeExporter
-
-    exporter = FakeExporter(reorder_error="The playlist changed since it was loaded")
-    app = _run(exporter)
-    app.radio[1].set_value("Reorder original").run()
+def test_reorder_and_undo(exporter):
+    app = _open_reorder(exporter)
     app.checkbox[0].check().run()
-    _reorder_button(app).click().run()
-    assert not app.exception
-    assert "changed" in app.error[0].value
+
+    find_button(app, "Reorder original playlist").click().run()
+    assert exporter.reordered
+
+    find_button(app, "Undo reorder").click().run()
+    assert not exporter.reordered
+
+
+def test_changed_playlist_shows_a_message():
+    app = _open_reorder(FakeExporter(error="The playlist changed"))
+    app.checkbox[0].check().run()
+    find_button(app, "Reorder original playlist").click().run()
+    assert app.error[0].value == "The playlist changed"
+
+
+def test_read_only_playlist_cannot_be_reordered(exporter):
+    app = run_app(gradient_tab.render, make_result(), exporter, False)
+    assert len(app.radio) == 1  # only the method
+
+
+def test_liked_songs_cannot_be_reordered(exporter):
+    result = make_result(source=make_playlist(id=LIKED_SONGS_ID))
+    app = run_app(gradient_tab.render, result, exporter, True)
+    assert len(app.radio) == 1

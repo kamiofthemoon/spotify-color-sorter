@@ -1,37 +1,31 @@
-# AppTest.from_function serializes only the function body, so every import
-# must live inside the function; that trips import-outside-toplevel here.
-# pylint: disable=import-outside-toplevel
-from streamlit.testing.v1 import AppTest
+import pytest
+
+from src.colors.conversion import rgb_to_lab
+from src.colors.extraction import Palette, PaletteColor
+from src.ui import picker_tab
+from tests.fakes import find_button, make_result, run_app
 
 
-def _script():
-    import streamlit as st
-
-    from src.colors.conversion import rgb_to_lab
-    from src.colors.extraction import Palette, PaletteColor
-    from src.ui import picker_tab
-    from tests.fakes import FakeExporter, make_playlist, make_result, make_tracks
-
-    result = make_result(make_playlist(), make_tracks(2))
-    red = PaletteColor((255, 0, 0), rgb_to_lab((255, 0, 0)), 1.0)
-    result.palettes["a0"] = Palette((red,), red)  # only the first cover is red
-    exporter = st.session_state.setdefault("exporter", FakeExporter())
-    picker_tab.render(result, exporter, True)
+@pytest.fixture(name="app")
+def fixture_app(exporter):
+    """The tab for a playlist where only the first cover is red."""
+    red = PaletteColor(rgb=(255, 0, 0), lab=rgb_to_lab((255, 0, 0)), share=1.0)
+    result = make_result(palettes={"a0": Palette(colors=(red,))})
+    return run_app(picker_tab.render, result, exporter)
 
 
-def _run(color: str) -> AppTest:
-    app = AppTest.from_function(_script, default_timeout=30).run()
-    return app.color_picker[0].set_value(color).run()
-
-
-def test_picker_shows_and_saves_the_close_covers():
-    app = _run("#ff0000")
+def test_picker_shows_the_close_covers(app):
+    app.color_picker[0].set_value("#ff0000").run()
     assert app.caption[0].value == "1 track(s) within tolerance."
-    app.button[0].click().run()  # Save
-    assert not app.exception
-    assert app.session_state["exporter"].saved == [("#ff0000", "My mix · #ff0000")]
+    assert len(app.get("image")) == 1
 
 
-def test_nothing_to_save_without_matches():
-    app = _run("#0000ff")
+def test_picker_saves_the_close_covers(app, exporter):
+    app.color_picker[0].set_value("#ff0000").run()
+    find_button(app, "Save").click().run()
+    assert exporter.saved == [("#ff0000", "My mix · #ff0000")]
+
+
+def test_nothing_to_save_without_matches(app):
+    app.color_picker[0].set_value("#0000ff").run()
     assert not app.button
