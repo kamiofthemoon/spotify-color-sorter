@@ -40,7 +40,7 @@ def _color_wheel(palette_points: list[tuple[float, float]]) -> None:
     st.plotly_chart(fig, width="stretch")
 
 
-def render(result, exporter, can_modify) -> None:  # pylint: disable=unused-argument
+def render(result) -> None:
     """Show the two color charts, then the cover grid."""
     left, right = st.columns(2)
     with left:

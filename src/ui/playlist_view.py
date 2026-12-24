@@ -10,12 +10,7 @@ from src.spotify.client import SpotifyClient
 from src.spotify.models import Playlist
 from src.ui import gradient_tab, overview_tab, picker_tab, presets_tab
 
-TABS = {
-    "Overview": overview_tab,
-    "Presets": presets_tab,
-    "Color picker": picker_tab,
-    "Gradient": gradient_tab,
-}
+TABS = ["Overview", "Presets", "Color picker", "Gradient"]
 
 
 def _run_analysis(
@@ -46,13 +41,6 @@ def _get_result(
     return result
 
 
-def _render_tabs(result: AnalysisResult, exporter: Exporter, can_modify: bool) -> None:
-    """Show the four tabs; all have the same render() function."""
-    for tab, module in zip(st.tabs(list(TABS)), TABS.values()):
-        with tab:
-            module.render(result, exporter, can_modify)
-
-
 def render(client: SpotifyClient, playlist: Playlist, conn: sqlite3.Connection) -> None:
     """Show one playlist: a back button, the analysis, and the tabs."""
     if st.button("← Back to library"):
@@ -62,5 +50,14 @@ def render(client: SpotifyClient, playlist: Playlist, conn: sqlite3.Connection) 
 
     st.header(playlist.name)
     result = _get_result(client, playlist, conn)
-    can_modify = playlist.can_modify(client.user_id)
-    _render_tabs(result, Exporter(client, conn), can_modify)
+    exporter = Exporter(client, conn)
+
+    overview, presets, picker, gradient = st.tabs(TABS)
+    with overview:
+        overview_tab.render(result)
+    with presets:
+        presets_tab.render(result, exporter)
+    with picker:
+        picker_tab.render(result, exporter)
+    with gradient:
+        gradient_tab.render(result, exporter, playlist.can_modify(client.user_id))
