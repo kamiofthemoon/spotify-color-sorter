@@ -1,7 +1,5 @@
 from streamlit.testing.v1 import AppTest
 
-from tests.fakes import make_tracks
-
 
 def _run(body: str) -> AppTest:
     """Run a small script that uses the components and return the app."""
@@ -15,22 +13,22 @@ def _run(body: str) -> AppTest:
     return app
 
 
-def test_cover_grid_renders_one_button_per_track():
-    app = _run("cover_grid(tracks, key_prefix='a')")
+def test_cover_grid_links_each_cover_to_its_track():
+    app = _run("cover_grid(tracks)")
     assert not app.exception
-    assert len(app.button) == len(make_tracks(6))
+    urls = sorted(link.url for link in app.link_button)
+    assert urls == [f"https://open.spotify.com/track/t{i}" for i in range(6)]
 
 
-def test_cover_grid_returns_clicked_track():
-    app = _run("st.session_state['clicked'] = cover_grid(tracks, key_prefix='a')")
-    app.button[0].click().run()
+def test_cover_grid_shown_twice_does_not_clash():
+    app = _run("cover_grid(tracks)\ncover_grid(tracks)")
     assert not app.exception
-    assert app.session_state["clicked"].id == "t0"
 
 
-def test_cover_grid_prefix_keeps_keys_unique():
-    app = _run("cover_grid(tracks, key_prefix='a')\ncover_grid(tracks, key_prefix='b')")
-    assert not app.exception  # same tracks twice would clash without the prefix
+def test_cover_grid_accepts_the_same_track_twice():
+    app = _run("cover_grid(tracks + tracks[:1])")
+    assert not app.exception
+    assert len(app.link_button) == 7
 
 
 def test_save_form_disables_save_when_name_is_empty():
