@@ -3,33 +3,19 @@
 import streamlit as st
 
 from src.ui.components import cover_grid
+from src.ui.preset_style import preset_label, used_presets
 
-# Preset name -> emoji used as a colored hint on the button label.
-PRESET_EMOJI = {
-    "Red": "🔴",
-    "Orange": "🟠",
-    "Yellow": "🟡",
-    "Green": "🟢",
-    "Blue": "🔵",
-    "Purple": "🟣",
-    "Pink": "🌸",
-    "Brown": "🟤",
-    "Black": "⚫",
-    "White": "⚪",
-    "Gray": "⚙️",
-}
 COLUMNS = 3
 
 
 def _selected_presets(counts: dict[str, int]) -> list[str]:
     """Show a checkbox per non-empty preset; return the checked names."""
     chosen = []
-    names = [name for name in PRESET_EMOJI if counts.get(name, 0) > 0]
+    names = used_presets(counts)
     for start in range(0, len(names), COLUMNS):
         cells = st.columns(COLUMNS)
         for cell, name in zip(cells, names[start : start + COLUMNS]):
-            label = f"{PRESET_EMOJI[name]} {name} · {counts[name]}"
-            if cell.checkbox(label, key=f"preset_{name}"):
+            if cell.checkbox(preset_label(name, counts[name]), key=f"preset_{name}"):
                 chosen.append(name)
     return chosen
 
@@ -38,7 +24,7 @@ def _preview(result, chosen: list[str]) -> None:
     """Show the covers of each chosen preset, like the color picker does."""
     for name in chosen:
         tracks = result.preset_tracks.get(name, [])
-        st.subheader(f"{PRESET_EMOJI[name]} {name} · {len(tracks)}")
+        st.subheader(preset_label(name, len(tracks)))
         cover_grid(tracks)
 
 
