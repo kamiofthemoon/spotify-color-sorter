@@ -4,32 +4,23 @@ import streamlit as st
 
 from src.spotify.models import Track
 
-
-def _show_cover(track: Track, key: str) -> bool:
-    """Draw one cover with its label and return True if it was clicked."""
-    st.image(track.image_url, width="stretch")
-    st.caption(f"{track.name} — {', '.join(track.artists)}")
-    # the key must be unique, or Streamlit raises on duplicate buttons
-    return st.button("Open", key=key)
+TRACK_URL = "https://open.spotify.com/track/{track_id}"
 
 
-def cover_grid(
-    tracks: list[Track], columns: int = 5, key_prefix: str = ""
-) -> Track | None:
-    """Show covers in a grid and return the track whose cover was clicked.
+def _cover_row(tracks: list[Track], columns: int) -> None:
+    """Draw one row: covers, then labels, then Open links, each aligned."""
+    for cell, track in zip(st.columns(columns), tracks):
+        cell.image(track.image_url, width="stretch")
+    for cell, track in zip(st.columns(columns), tracks):
+        cell.caption(f"{track.name} — {', '.join(track.artists)}")
+    for cell, track in zip(st.columns(columns), tracks):
+        cell.link_button("Open", TRACK_URL.format(track_id=track.id))
 
-    ``key_prefix`` keeps button keys unique between grids (for example in
-    different tabs); the position does it for a track that appears twice.
-    """
-    clicked = None
+
+def cover_grid(tracks: list[Track], columns: int = 5) -> None:
+    """Show covers in a grid, each linking to its track on Spotify."""
     for start in range(0, len(tracks), columns):
-        row_tracks = tracks[start : start + columns]
-        cells = st.columns(columns)
-        for position, (cell, track) in enumerate(zip(cells, row_tracks), start):
-            with cell:
-                if _show_cover(track, key=f"cover_{key_prefix}_{position}_{track.id}"):
-                    clicked = track
-    return clicked
+        _cover_row(tracks[start : start + columns], columns)
 
 
 def cover_strip(tracks: list[Track]) -> None:
