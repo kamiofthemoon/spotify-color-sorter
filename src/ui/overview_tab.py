@@ -41,10 +41,7 @@ def _color_wheel(palette_points: list[tuple[float, float]]) -> None:
 
 
 def render(result, exporter, can_modify) -> None:  # pylint: disable=unused-argument
-    """Show the cover grid and the two color charts."""
-    st.subheader("Covers")
-    cover_grid(result.tracks)
-
+    """Show the two color charts, then the cover grid."""
     left, right = st.columns(2)
     with left:
         st.subheader("Tracks per preset")
@@ -52,3 +49,6 @@ def render(result, exporter, can_modify) -> None:  # pylint: disable=unused-argu
     with right:
         st.subheader("Color wheel")
         _color_wheel(result.palette_points)
+
+    st.subheader("Covers")
+    cover_grid(result.tracks)
