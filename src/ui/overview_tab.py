@@ -4,32 +4,17 @@ import plotly.express as px
 import streamlit as st
 
 from src.ui.components import cover_grid
-
-# Display color of each preset, used to paint the bar chart.
-PRESET_COLOR = {
-    "Red": "#e74c3c",
-    "Orange": "#e67e22",
-    "Yellow": "#f1c40f",
-    "Green": "#2ecc71",
-    "Blue": "#3498db",
-    "Purple": "#9b59b6",
-    "Pink": "#ff79c6",
-    "Brown": "#8d6e63",
-    "Black": "#2c3e50",
-    "White": "#ecf0f1",
-    "Gray": "#95a5a6",
-}
+from src.ui.preset_style import PRESET_STYLES, used_presets
 
 
 def _preset_bar(preset_counts: dict[str, int]) -> None:
     """Bar chart of how many tracks fall into each preset color."""
-    counts = {name: n for name, n in preset_counts.items() if n > 0}
-    if not counts:
+    names = used_presets(preset_counts)
+    if not names:
         st.caption("No preset colors to show.")
         return
-    names = list(counts)
-    fig = px.bar(x=names, y=[counts[name] for name in names])
-    fig.update_traces(marker_color=[PRESET_COLOR[name] for name in names])
+    fig = px.bar(x=names, y=[preset_counts[name] for name in names])
+    fig.update_traces(marker_color=[PRESET_STYLES[name].color for name in names])
     fig.update_layout(xaxis_title="Preset", yaxis_title="Tracks")
     st.plotly_chart(fig, width="stretch")
 
