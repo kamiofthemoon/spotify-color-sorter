@@ -2,6 +2,8 @@
 
 import streamlit as st
 
+from src.ui.components import cover_grid
+
 # Preset name -> emoji used as a colored hint on the button label.
 PRESET_EMOJI = {
     "Red": "🔴",
@@ -32,6 +34,14 @@ def _selected_presets(counts: dict[str, int]) -> list[str]:
     return chosen
 
 
+def _preview(result, chosen: list[str]) -> None:
+    """Show the covers of each chosen preset, like the color picker does."""
+    for name in chosen:
+        tracks = result.preset_tracks.get(name, [])
+        st.subheader(f"{PRESET_EMOJI[name]} {name} · {len(tracks)}")
+        cover_grid(tracks, key_prefix=f"preset_{name}")
+
+
 def _create_playlists(result, exporter, chosen: list[str]) -> None:
     """Create one playlist per chosen preset."""
     for name in chosen:
@@ -52,3 +62,4 @@ def render(result, exporter) -> None:
     chosen = _selected_presets(result.preset_counts)
     if st.button("Create playlists", disabled=not chosen):
         _create_playlists(result, exporter, chosen)
+    _preview(result, chosen)
