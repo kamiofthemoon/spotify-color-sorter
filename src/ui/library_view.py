@@ -5,7 +5,7 @@ import streamlit as st
 from src.spotify.client import SpotifyClient
 from src.spotify.models import LIKED_SONGS_ID, Playlist
 
-COLUMNS = 8
+COLUMNS = 6
 NAME_LIMIT = 40  # keep names to about two lines
 PLAYLIST_URL = "https://open.spotify.com/playlist/{playlist_id}"
 LIKED_SONGS_URL = "https://open.spotify.com/collection/tracks"
