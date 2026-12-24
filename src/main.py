@@ -49,19 +49,20 @@ def connect() -> SpotifyClient:
     st.stop()
 
 
-def main() -> None:
-    """Set up the page and show either the library or a single playlist."""
-    st.set_page_config(page_title=PAGE_TITLE, page_icon=PAGE_ICON, layout="wide")
-    st.title(f"{PAGE_ICON} {PAGE_TITLE}")
-
-    client = connect()
-    conn = get_connection()
-
+def show_page(client: SpotifyClient, conn: sqlite3.Connection) -> None:
+    """Show either the library or the selected playlist."""
     selected = st.session_state.get("selected")
     if selected is None:
         library_view.render(client)
     else:
         playlist_view.render(client, selected, conn)
+
+
+def main() -> None:
+    """Set up the page and show it."""
+    st.set_page_config(page_title=PAGE_TITLE, page_icon=PAGE_ICON, layout="wide")
+    st.title(f"{PAGE_ICON} {PAGE_TITLE}")
+    show_page(connect(), get_connection())
 
 
 if __name__ == "__main__":

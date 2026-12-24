@@ -8,9 +8,9 @@ Run from the project root:
 
 import streamlit as st
 
+from src.main import show_page
 from src.spotify.models import Playlist, Track
 from src.storage import database
-from src.ui import library_view, playlist_view
 
 PLAYLISTS = [
     Playlist("p1", "My mix", "me", False, 12, None, "s1"),
@@ -77,16 +77,10 @@ def get_connection():
 
 
 def main() -> None:
-    """Route between the library and a playlist, like the real main.py."""
+    """Show the pages of the real main.py with the fake account."""
     st.set_page_config(page_title="UI demo", page_icon="🎨", layout="wide")
     st.title("🎨 Spotify Color Sorter — UI demo (fake account)")
-
-    client = DemoClient()
-    selected = st.session_state.get("selected")
-    if selected is None:
-        library_view.render(client)
-    else:
-        playlist_view.render(client, selected, get_connection())
+    show_page(DemoClient(), get_connection())
 
 
 main()
