@@ -1,5 +1,5 @@
 # AppTest.from_function serializes only the function body, so every import
-# must live inside the function; that trips import-outside-toplevel here.
+# must live inside the function;
 # pylint: disable=import-outside-toplevel
 from streamlit.testing.v1 import AppTest
 
@@ -38,3 +38,15 @@ def test_choosing_a_preset_creates_a_playlist():
     create = [b for b in app.button if b.label == "Create playlists"][0]
     create.click().run()
     assert app.session_state["exporter"].saved == [("Red", "My mix · Red")]
+
+
+def test_no_preview_before_a_color_is_chosen():
+    app = _run()
+    assert not app.subheader
+
+
+def test_checking_a_preset_previews_its_covers():
+    app = _run()
+    app.checkbox[0].check().run()  # Red -> 3 tracks in make_result
+    assert not app.exception
+    assert app.subheader[0].value == "🔴 Red · 3"
