@@ -6,15 +6,16 @@ from src.spotify.models import Track
 
 TRACK_URL = "https://open.spotify.com/track/{track_id}"
 
-COVER_HEIGHT = 170  # fixed height for the cover, so every card lines up
-TEXT_HEIGHT = 80  # fixed height for the two lines of text
-STRIP_COVER_SIZE = 100  # cover width in the gradient preview
+COVER_HEIGHT = 176  # fixed height for the cover, so every card lines up
+TITLE_HEIGHT = 70  # fixed height for the title, up to two lines
+SUBTITLE_HEIGHT = 40  # fixed height for the line under the title
+STRIP_COVER_SIZE = 70  # cover width in the gradient preview
 
 
 def card(image_url: str | None, title: str, subtitle: str):
-    """Draw a card (cover, then title and subtitle) and return it for buttons.
+    """Draw a card (cover, title, subtitle) and return it for buttons.
 
-    Both zones have a fixed height, so every card in a row is the same size
+    All three zones have a fixed height, so every card in a row is the same size
     and whatever the caller adds below (buttons) stays aligned.
     """
     box = st.container(border=True)
@@ -23,8 +24,9 @@ def card(image_url: str | None, title: str, subtitle: str):
             st.image(image_url, width="stretch")
         else:
             st.markdown("# 💚")  # stand-in for a cover the item does not have
-    with box.container(height=TEXT_HEIGHT, border=False):
+    with box.container(height=TITLE_HEIGHT, border=False):
         st.markdown(f"**{title}**")
+    with box.container(height=SUBTITLE_HEIGHT, border=False):
         st.caption(subtitle)
     return box
 
