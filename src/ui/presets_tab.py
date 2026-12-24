@@ -40,10 +40,6 @@ def _create_playlists(result, exporter, chosen: list[str]) -> None:
 
 def render(result, exporter, can_modify) -> None:  # pylint: disable=unused-argument
     """Show the preset checkboxes and a button to create the playlists."""
-    if result is None:
-        st.info("Run the analysis first.")
-        return
-
     st.write("Pick one or more colors to turn into playlists.")
     chosen = _selected_presets(result.preset_counts)
     if st.button("Create playlists", disabled=not chosen):
