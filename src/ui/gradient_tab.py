@@ -9,21 +9,6 @@ from src.ui.components import cover_strip, save_form
 METHODS = ["Hue", "Step", "Nearest neighbor"]
 
 
-def _order_and_score(result, method):
-    """Return the ordered tracks and their smoothness score."""
-    ordered = order(result.tracks, result.palettes, method)
-    return ordered, smoothness(ordered, result.palettes)
-
-
-def _save_as_new(result, exporter, ordered) -> None:
-    """Save the gradient as a brand new playlist."""
-    name, confirmed = save_form(f"{result.source.name} · gradient")
-    if not confirmed:
-        return
-    exporter.save_as_new(result.source, "gradient", ordered, name)
-    st.success(f"Saved “{name}”.")
-
-
 def _reorder_original(result, exporter, ordered) -> None:
     """Reorder the original playlist in place, with confirm and undo."""
     sure = st.checkbox("I want to change the order of the original playlist")
@@ -38,20 +23,19 @@ def _reorder_original(result, exporter, ordered) -> None:
         st.error(str(err))
 
 
-def render(result, exporter, can_modify) -> None:
+def render(result, exporter, can_modify: bool) -> None:
     """Show the method, the score, the save options and the ordered covers."""
     method = st.radio("Method", METHODS, horizontal=True)
-    ordered, score = _order_and_score(result, method)
+    ordered = order(result.tracks, result.palettes, method)
+    score = smoothness(ordered, result.palettes)
     st.caption(f"Smoothness: {score:.1f} (lower is smoother)")
 
-    # Reordering changes the source playlist, so it needs Liked Songs to be
-    # excluded and the user to own (or collaborate on) the playlist.
     mode = "New playlist"
     if can_modify and result.source.id != LIKED_SONGS_ID:
         mode = st.radio("Save as", ["New playlist", "Reorder original"])
 
     if mode == "New playlist":
-        _save_as_new(result, exporter, ordered)
+        save_form(result, exporter, "gradient", ordered)
     else:
         _reorder_original(result, exporter, ordered)
 

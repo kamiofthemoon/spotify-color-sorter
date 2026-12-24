@@ -1,29 +1,34 @@
 """Shared Streamlit widgets used by several views."""
 
+from collections.abc import Iterator
+
 import streamlit as st
 
 from src.spotify.models import Track
 
 TRACK_URL = "https://open.spotify.com/track/{track_id}"
 
-COVER_HEIGHT = 176  # fixed height for the cover, so every card lines up
-TITLE_HEIGHT = 48  # fixed height for the title, up to two lines
-SUBTITLE_HEIGHT = 20  # fixed height for the line under the title
-STRIP_COVER_SIZE = 50  # cover width in the gradient preview
+# fixed heights (px) keep the cards of a row aligned
+COVER_HEIGHT = 176
+TITLE_HEIGHT = 70
+SUBTITLE_HEIGHT = 40
+STRIP_COVER_SIZE = 70
+
+
+def grid_cells(items: list, columns: int) -> Iterator[tuple]:
+    """Yield (cell, item) pairs, filling a grid row by row."""
+    for start in range(0, len(items), columns):
+        yield from zip(st.columns(columns), items[start : start + columns])
 
 
 def card(image_url: str | None, title: str, subtitle: str):
-    """Draw a card (cover, title, subtitle) and return it for buttons.
-
-    All three zones have a fixed height, so every card in a row is the same size
-    and whatever the caller adds below (buttons) stays aligned.
-    """
+    """Draw a card and return it, so the caller can add buttons."""
     box = st.container(border=True)
     with box.container(height=COVER_HEIGHT, border=False):
         if image_url:
             st.image(image_url, width="stretch")
         else:
-            st.markdown("# 💚")  # stand-in for a cover the item does not have
+            st.markdown("# 💚")
     with box.container(height=TITLE_HEIGHT, border=False):
         st.markdown(f"**{title}**")
     with box.container(height=SUBTITLE_HEIGHT, border=False):
@@ -33,14 +38,11 @@ def card(image_url: str | None, title: str, subtitle: str):
 
 def cover_grid(tracks: list[Track], columns: int = 7) -> None:
     """Show tracks as cards, each linking to its track on Spotify."""
-    for start in range(0, len(tracks), columns):
-        row = tracks[start : start + columns]
-        for cell, track in zip(st.columns(columns), row):
-            with cell:
-                box = card(track.image_url, track.name, ", ".join(track.artists))
-                box.link_button(
-                    "Listen", TRACK_URL.format(track_id=track.id), width="stretch"
-                )
+    for cell, track in grid_cells(tracks, columns):
+        with cell:
+            box = card(track.image_url, track.name, ", ".join(track.artists))
+        url = TRACK_URL.format(track_id=track.id)
+        box.link_button("Listen", url, width="stretch")
 
 
 def cover_strip(tracks: list[Track]) -> None:
@@ -51,9 +53,10 @@ def cover_strip(tracks: list[Track]) -> None:
             st.image(track.image_url, width=STRIP_COVER_SIZE, link=url)
 
 
-def save_form(default_name: str) -> tuple[str, bool]:
-    """Show an editable name and a save button; return (name, confirmed)."""
-    name = st.text_input("Playlist name", value=default_name)
-    # the key keeps the Save buttons of different tabs apart
-    confirmed = st.button("Save", key=f"save_{default_name}", disabled=not name.strip())
-    return name.strip(), confirmed
+def save_form(result, exporter, color_key: str, tracks: list[Track]) -> None:
+    """Show an editable name and a button that saves the tracks as a playlist."""
+    default_name = f"{result.source.name} · {color_key}"
+    name = st.text_input("Playlist name", value=default_name).strip()
+    if st.button("Save", key=f"save_{color_key}", disabled=not name):
+        exporter.save_as_new(result.source, color_key, tracks, name)
+        st.success(f"Saved “{name}”.")
