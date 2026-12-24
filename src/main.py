@@ -5,6 +5,7 @@ import sqlite3
 import spotipy
 import streamlit as st
 
+from src.services.session import log_out
 from src.spotify.client import SpotifyClient
 from src.storage import database
 from src.ui import library_view, playlist_view
@@ -58,11 +59,24 @@ def show_page(client: SpotifyClient, conn: sqlite3.Connection) -> None:
         playlist_view.render(client, selected, conn)
 
 
+def _log_out(conn: sqlite3.Connection) -> None:
+    """Forget the login and local data, then reload a fresh session."""
+    log_out(conn)
+    st.session_state.clear()
+    st.cache_resource.clear()  # drop the cached client and connection
+    st.rerun()
+
+
 def main() -> None:
     """Set up the page and show it."""
     st.set_page_config(page_title=PAGE_TITLE, page_icon=PAGE_ICON, layout="wide")
     st.title(f"{PAGE_ICON} {PAGE_TITLE}")
-    show_page(connect(), get_connection())
+
+    client = connect()
+    conn = get_connection()
+    if st.sidebar.button("Log out"):
+        _log_out(conn)
+    show_page(client, conn)
 
 
 if __name__ == "__main__":
