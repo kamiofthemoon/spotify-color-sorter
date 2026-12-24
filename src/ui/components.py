@@ -6,21 +6,38 @@ from src.spotify.models import Track
 
 TRACK_URL = "https://open.spotify.com/track/{track_id}"
 
+COVER_HEIGHT = 170  # fixed height for the cover, so every card lines up
+TEXT_HEIGHT = 70  # fixed height for the two lines of text
 
-def _cover_row(tracks: list[Track], columns: int) -> None:
-    """Draw one row: covers, then labels, then Open links, each aligned."""
-    for cell, track in zip(st.columns(columns), tracks):
-        cell.image(track.image_url, width="stretch")
-    for cell, track in zip(st.columns(columns), tracks):
-        cell.caption(f"{track.name} — {', '.join(track.artists)}")
-    for cell, track in zip(st.columns(columns), tracks):
-        cell.link_button("Open", TRACK_URL.format(track_id=track.id))
+
+def card(image_url: str | None, title: str, subtitle: str):
+    """Draw a card (cover, then title and subtitle) and return it for buttons.
+
+    Both zones have a fixed height, so every card in a row is the same size
+    and whatever the caller adds below (buttons) stays aligned.
+    """
+    box = st.container(border=True)
+    with box.container(height=COVER_HEIGHT, border=False):
+        if image_url:
+            st.image(image_url, width="stretch")
+        else:
+            st.markdown("# 💚")  # stand-in for a cover the item does not have
+    with box.container(height=TEXT_HEIGHT, border=False):
+        st.markdown(f"**{title}**")
+        st.caption(subtitle)
+    return box
 
 
 def cover_grid(tracks: list[Track], columns: int = 5) -> None:
-    """Show covers in a grid, each linking to its track on Spotify."""
+    """Show tracks as cards, each linking to its track on Spotify."""
     for start in range(0, len(tracks), columns):
-        _cover_row(tracks[start : start + columns], columns)
+        row = tracks[start : start + columns]
+        for cell, track in zip(st.columns(columns), row):
+            with cell:
+                box = card(track.image_url, track.name, ", ".join(track.artists))
+                box.link_button(
+                    "Listen", TRACK_URL.format(track_id=track.id), width="stretch"
+                )
 
 
 def cover_strip(tracks: list[Track]) -> None:

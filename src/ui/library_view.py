@@ -4,17 +4,11 @@ import streamlit as st
 
 from src.spotify.client import SpotifyClient
 from src.spotify.models import LIKED_SONGS_ID, Playlist
+from src.ui.components import card
 
 COLUMNS = 6
-NAME_LIMIT = 36  # up to two lines; the fixed-height name zone keeps cards aligned
-NAME_HEIGHT = 55  # dedicated space for the name, so 1- or 2-line names align
 PLAYLIST_URL = "https://open.spotify.com/playlist/{playlist_id}"
 LIKED_SONGS_URL = "https://open.spotify.com/collection/tracks"
-
-
-def _short(name: str) -> str:
-    """Cut a long name to one line, ending with an ellipsis."""
-    return name if len(name) <= NAME_LIMIT else name[: NAME_LIMIT - 1] + "…"
 
 
 # A stand-in for Liked Songs, which is not a real playlist in the API.
@@ -46,19 +40,12 @@ def _details(playlist: Playlist) -> str:
 
 def _card(playlist: Playlist) -> None:
     """Draw one playlist card: cover, name, track count and the two buttons."""
-    with st.container(border=True):
-        if playlist.image_url:
-            st.image(playlist.image_url, width="stretch")
-        else:
-            st.markdown("# 💚")  # Liked Songs has no cover
-        with st.container(height=NAME_HEIGHT, border=False):
-            st.markdown(f"**{_short(playlist.name)}**")
-        st.caption(_details(playlist))
-        open_col, listen_col = st.columns(2)
-        if open_col.button("Open", key=f"open_{playlist.id}", width="stretch"):
-            st.session_state.selected = playlist
-            st.rerun()
-        listen_col.link_button("Listen", _spotify_url(playlist), width="stretch")
+    box = card(playlist.image_url, playlist.name, _details(playlist))
+    open_col, listen_col = box.columns(2)
+    if open_col.button("Open", key=f"open_{playlist.id}", width="stretch"):
+        st.session_state.selected = playlist
+        st.rerun()
+    listen_col.link_button("Listen", _spotify_url(playlist), width="stretch")
 
 
 def render(client: SpotifyClient) -> None:
