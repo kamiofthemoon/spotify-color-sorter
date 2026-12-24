@@ -2,14 +2,9 @@
 
 import streamlit as st
 
+from src.colors.conversion import hex_to_rgb
 from src.colors.picker import closest_tracks
 from src.ui.components import cover_grid
-
-
-def _hex_to_rgb(value: str) -> tuple[int, int, int]:
-    """Turn a '#rrggbb' string into an (r, g, b) tuple."""
-    value = value.lstrip("#")
-    return tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
 
 
 def render(result, exporter, can_modify) -> None:  # pylint: disable=unused-argument
@@ -22,7 +17,7 @@ def render(result, exporter, can_modify) -> None:  # pylint: disable=unused-argu
     tolerance = st.slider("Tolerance", min_value=0, max_value=100, value=20)
 
     matches = closest_tracks(
-        result.tracks, result.palettes, _hex_to_rgb(color), tolerance
+        result.tracks, result.palettes, hex_to_rgb(color), tolerance
     )
     st.caption(f"{len(matches)} track(s) within tolerance.")
     cover_grid(matches)
