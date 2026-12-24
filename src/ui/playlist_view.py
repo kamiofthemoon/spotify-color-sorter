@@ -18,11 +18,13 @@ TABS = {
 }
 
 
-def _run_analysis(client, playlist, conn, slot):
+def _run_analysis(
+    client: SpotifyClient, playlist: Playlist, conn: sqlite3.Connection, slot
+) -> AnalysisResult:
     """Analyze the playlist, showing a progress bar inside `slot`."""
     progress_bar = slot.progress(0.0, text="Analyzing covers…")
 
-    def on_progress(done, total):
+    def on_progress(done: int, total: int) -> None:
         progress_bar.progress(done / total, text=f"Analyzing covers… {done}/{total}")
 
     result = analyze(client, playlist, conn, on_progress)
@@ -30,7 +32,12 @@ def _run_analysis(client, playlist, conn, slot):
     return result
 
 
-def _get_result(client, playlist, conn):
+def _get_result(
+    client: SpotifyClient, playlist: Playlist, conn: sqlite3.Connection
+) -> AnalysisResult:
+    """Result kept from the last rerun, or a new analysis for another playlist."""
+    # The slot is always here, so the tabs below keep the same position between
+    # reruns; otherwise the first click would reset the open tab.
     slot = st.empty()
     result = st.session_state.get("result")
     if result is None or result.source != playlist:
@@ -39,7 +46,7 @@ def _get_result(client, playlist, conn):
     return result
 
 
-def _render_tabs(result: AnalysisResult, exporter: Exporter) -> None:
+def _render_tabs(result: AnalysisResult, exporter: Exporter, can_modify: bool) -> None:
     """Show the four tabs; a tab without render() is not implemented yet."""
     for tab, (name, module) in zip(st.tabs(list(TABS)), TABS.items()):
         with tab:
@@ -47,7 +54,7 @@ def _render_tabs(result: AnalysisResult, exporter: Exporter) -> None:
             if render_tab is None:
                 st.info(f"{name} tab not implemented yet.")
             else:
-                render_tab(result, exporter)
+                render_tab(result, exporter, can_modify)
 
 
 def render(client: SpotifyClient, playlist: Playlist, conn: sqlite3.Connection) -> None:
@@ -59,4 +66,5 @@ def render(client: SpotifyClient, playlist: Playlist, conn: sqlite3.Connection) 
 
     st.header(playlist.name)
     result = _get_result(client, playlist, conn)
-    _render_tabs(result, Exporter(client, conn))
+    can_modify = playlist.can_modify(client.user_id)
+    _render_tabs(result, Exporter(client, conn), can_modify)

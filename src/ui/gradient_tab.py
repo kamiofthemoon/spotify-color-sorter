@@ -21,20 +21,24 @@ def _save_as_new(result, exporter, ordered) -> None:
     if not confirmed:
         return
     exporter.save_as_new(result.source, "gradient", ordered, name)
-    st.success("Saved as a new playlist.")
+    st.success(f"Saved “{name}”.")
 
 
 def _reorder_original(result, exporter, ordered) -> None:
     """Reorder the original playlist in place, with confirm and undo."""
-    if st.button("Reorder original playlist"):
-        exporter.reorder_original(result.source, ordered)
-        st.success("Reordered the original playlist.")
-    if exporter.can_undo(result.source) and st.button("Undo reorder"):
-        exporter.undo_reorder(result.source)
-        st.success("Restored the original order.")
+    sure = st.checkbox("I want to change the order of the original playlist")
+    try:
+        if st.button("Reorder original playlist", disabled=not sure):
+            exporter.reorder_original(result.source, ordered)
+            st.success("Reordered the original playlist.")
+        if exporter.can_undo(result.source) and st.button("Undo reorder"):
+            exporter.undo_reorder(result.source)
+            st.success("Restored the original order.")
+    except ValueError as err:  # e.g. the playlist changed in the meantime
+        st.error(str(err))
 
 
-def render(result, exporter) -> None:
+def render(result, exporter, can_modify) -> None:
     """Show the method, a preview strip, the score, and the save options."""
     if result is None:
         st.info("Run the analysis first.")
@@ -46,8 +50,10 @@ def render(result, exporter) -> None:
     st.caption(f"Smoothness: {score:.1f} (lower is smoother)")
     cover_strip(ordered)
 
-    # Liked Songs cannot be reordered through the API, so offer only a new playlist.
-    if result.source.id == LIKED_SONGS_ID:
+    # Reordering changes the source playlist, so it needs Liked Songs to be
+    # excluded and the user to own (or collaborate on) the playlist.
+    can_reorder = can_modify and result.source.id != LIKED_SONGS_ID
+    if not can_reorder:
         _save_as_new(result, exporter, ordered)
         return
 

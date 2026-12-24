@@ -19,24 +19,27 @@ LIKED_SONGS = Playlist(
 )
 
 
-def _open(playlist: Playlist, user_id: str) -> None:
-    """Draw one playlist card with an Open button, disabled if read-only."""
-    st.subheader(playlist.name)
-    if playlist.image_url:
-        st.image(playlist.image_url, width="stretch")
-    can_open = playlist.id == LIKED_SONGS_ID or playlist.can_modify(user_id)
-    if st.button("Open", key=f"playlist_{playlist.id}", disabled=not can_open):
-        st.session_state.selected = playlist
-        st.rerun()
+def _open_clicked(playlist: Playlist) -> None:
+    """Remember the chosen playlist and show it."""
+    st.session_state.selected = playlist
+    st.rerun()
+
+
+def _playlist_row(playlists: list[Playlist]) -> None:
+    """Draw one row: names, then covers, then Open buttons, each aligned."""
+    for cell, playlist in zip(st.columns(COLUMNS), playlists):
+        cell.subheader(playlist.name)
+    for cell, playlist in zip(st.columns(COLUMNS), playlists):
+        if playlist.image_url:
+            cell.image(playlist.image_url, width="stretch")
+    for cell, playlist in zip(st.columns(COLUMNS), playlists):
+        if cell.button("Open", key=f"playlist_{playlist.id}"):
+            _open_clicked(playlist)
 
 
 def render(client: SpotifyClient) -> None:
-    """Show Liked Songs and all playlists in a grid."""
+    """Show Liked Songs and all playlists in a grid; any can be opened."""
     st.header("Your library")
     playlists = [LIKED_SONGS] + client.playlists()
-    user_id = client.user_id
     for start in range(0, len(playlists), COLUMNS):
-        cells = st.columns(COLUMNS)
-        for cell, playlist in zip(cells, playlists[start : start + COLUMNS]):
-            with cell:
-                _open(playlist, user_id)
+        _playlist_row(playlists[start : start + COLUMNS])

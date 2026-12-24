@@ -12,7 +12,7 @@ def _hex_to_rgb(value: str) -> tuple[int, int, int]:
     return tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
 
 
-def render(result, exporter) -> None:  # pylint: disable=unused-argument
+def render(result, exporter, can_modify) -> None:  # pylint: disable=unused-argument
     """Show the color picker, the tolerance slider and live results."""
     if result is None:
         st.info("Run the analysis first.")
@@ -25,4 +25,4 @@ def render(result, exporter) -> None:  # pylint: disable=unused-argument
         result.tracks, result.palettes, _hex_to_rgb(color), tolerance
     )
     st.caption(f"{len(matches)} track(s) within tolerance.")
-    cover_grid(matches, key_prefix="picker")
+    cover_grid(matches)

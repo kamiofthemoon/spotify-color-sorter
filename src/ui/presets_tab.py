@@ -39,7 +39,7 @@ def _preview(result, chosen: list[str]) -> None:
     for name in chosen:
         tracks = result.preset_tracks.get(name, [])
         st.subheader(f"{PRESET_EMOJI[name]} {name} · {len(tracks)}")
-        cover_grid(tracks, key_prefix=f"preset_{name}")
+        cover_grid(tracks)
 
 
 def _create_playlists(result, exporter, chosen: list[str]) -> None:
@@ -49,10 +49,10 @@ def _create_playlists(result, exporter, chosen: list[str]) -> None:
         exporter.save_as_new(
             result.source, name, tracks, f"{result.source.name} · {name}"
         )
-    st.success(f"Created {len(chosen)} playlist(s).")
+    st.success(f"Saved {len(chosen)} playlist(s).")
 
 
-def render(result, exporter) -> None:
+def render(result, exporter, can_modify) -> None:  # pylint: disable=unused-argument
     """Show the preset checkboxes and a button to create the playlists."""
     if result is None:
         st.info("Run the analysis first.")
