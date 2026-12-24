@@ -1,28 +1,19 @@
-from unittest.mock import patch
-
 import pytest
 import requests
 import spotipy
-from streamlit.testing.v1 import AppTest
 
-from tests.fakes import FakeClient
-
-
-@pytest.fixture(name="playlists")
-def _playlists():
-    """Run main() with a fake client; the test chooses what playlists() does."""
-    with (
-        patch("src.main.get_client", return_value=FakeClient()),
-        patch("src.main.get_connection"),
-        patch("src.main.log_out"),
-        patch.object(FakeClient, "playlists", return_value=[]) as playlists,
-    ):
-        yield playlists
+from src import main
+from tests.fakes import FakeClient, find_button, run_app
 
 
-def _run() -> AppTest:
-    script = "from src.main import main\nmain()"
-    return AppTest.from_string(script, default_timeout=30).run()
+@pytest.fixture(name="client", autouse=True)
+def fixture_client(monkeypatch):
+    """main() with a fake client and without a database."""
+    client = FakeClient()
+    monkeypatch.setattr(main, "get_client", lambda: client)
+    monkeypatch.setattr(main, "get_connection", lambda: None)
+    monkeypatch.setattr(main, "log_out", lambda conn: None)
+    return client
 
 
 @pytest.mark.parametrize(
@@ -30,20 +21,24 @@ def _run() -> AppTest:
     [
         (spotipy.SpotifyException(429, -1, "x"), "Too many requests"),
         (spotipy.SpotifyException(500, -1, "x"), "Spotify error 500"),
-        (requests.ConnectionError(), "Check your connection"),
+        (spotipy.SpotifyOauthError("x"), "Cannot reach Spotify"),
+        (requests.ConnectionError(), "Cannot reach Spotify"),
     ],
 )
-def test_spotify_errors_become_messages(playlists, error, message):
-    playlists.side_effect = error
-    app = _run()
+def test_spotify_errors_become_messages(client, monkeypatch, error, message):
+    def failing_playlists():
+        raise error
+
+    monkeypatch.setattr(client, "playlists", failing_playlists)
+    app = run_app(main.main)
     assert not app.exception
     assert message in app.error[0].value
 
 
-def test_log_out_waits_for_a_new_login(playlists):
-    app = _run()
-    app.button[0].click().run()  # Log out
-    assert app.success[0].value == "You are logged out."
-    assert playlists.call_count == 1  # Spotify is not called again
-    app.button[1].click().run()  # Log in again
-    assert playlists.call_count == 2
+def test_log_out_waits_for_a_new_login():
+    app = run_app(main.main)
+    find_button(app, "Log out").click().run()
+    assert not app.header  # the library is hidden
+
+    find_button(app, "Log in again").click().run()
+    assert app.header[0].value == "Your library"

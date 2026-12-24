@@ -1,52 +1,33 @@
-# AppTest.from_function serializes only the function body, so every import
-# must live inside the function; that trips import-outside-toplevel here.
-# pylint: disable=import-outside-toplevel
-from streamlit.testing.v1 import AppTest
+import pytest
+
+from src.ui import presets_tab
+from tests.fakes import find_button, make_result, run_app
 
 
-def _script():
-    import streamlit as st
-
-    from src.ui import presets_tab
-    from tests.fakes import FakeExporter, make_playlist, make_result, make_tracks
-
-    exporter = st.session_state.setdefault("exporter", FakeExporter())
-    result = make_result(make_playlist(), make_tracks(6))
-    presets_tab.render(result, exporter, True)
+@pytest.fixture(name="app")
+def fixture_app(exporter):
+    """The tab before any color is chosen."""
+    return run_app(presets_tab.render, make_result(), exporter)
 
 
-def _run() -> AppTest:
-    return AppTest.from_function(_script, default_timeout=30).run()
+def test_empty_presets_are_hidden(app):
+    labels = [checkbox.label for checkbox in app.checkbox]
+    assert labels == ["🔴 Red · 3", "🔵 Blue · 2", "🌸 Pink · 1"]
 
 
-def test_presets_hides_empty_presets():
-    app = _run()
-    assert not app.exception
-    # preset_counts has Red, Blue, Pink (>0) and Green (0) -> 3 checkboxes
-    assert len(app.checkbox) == 3
-
-
-def test_create_button_disabled_until_a_color_is_chosen():
-    app = _run()
-    create = [b for b in app.button if b.label == "Create playlists"][0]
-    assert create.disabled
-
-
-def test_choosing_a_preset_creates_a_playlist():
-    app = _run()
-    app.checkbox[0].check().run()  # Red
-    create = [b for b in app.button if b.label == "Create playlists"][0]
-    create.click().run()
-    assert app.session_state["exporter"].saved == [("Red", "My mix · Red")]
-
-
-def test_no_preview_before_a_color_is_chosen():
-    app = _run()
+def test_nothing_to_create_before_choosing(app):
+    assert find_button(app, "Create playlists").disabled
     assert not app.subheader
 
 
-def test_checking_a_preset_previews_its_covers():
-    app = _run()
-    app.checkbox[0].check().run()  # Red -> 3 tracks in make_result
-    assert not app.exception
+def test_chosen_presets_are_previewed(app):
+    app.checkbox[0].check().run()
     assert app.subheader[0].value == "🔴 Red · 3"
+    assert len(app.get("image")) == 3
+
+
+def test_each_chosen_preset_becomes_a_playlist(app, exporter):
+    app.checkbox[0].check().run()
+    app.checkbox[1].check().run()
+    find_button(app, "Create playlists").click().run()
+    assert exporter.saved == [("Red", "My mix · Red"), ("Blue", "My mix · Blue")]
