@@ -70,11 +70,13 @@ def _log_out(conn: sqlite3.Connection) -> None:
 def main() -> None:
     """Set up the page and show it."""
     st.set_page_config(page_title=PAGE_TITLE, page_icon=PAGE_ICON, layout="wide")
-    st.title(f"{PAGE_ICON} {PAGE_TITLE}")
+
+    title_col, logout_col = st.columns([5, 1])
+    title_col.title(f"{PAGE_ICON} {PAGE_TITLE}")
 
     client = connect()
     conn = get_connection()
-    if st.sidebar.button("Log out"):
+    if logout_col.button("Log out"):
         _log_out(conn)
     show_page(client, conn)
 
