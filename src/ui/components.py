@@ -6,8 +6,8 @@ from src.spotify.models import Track
 
 TRACK_URL = "https://open.spotify.com/track/{track_id}"
 
-COVER_HEIGHT = 210  # fixed height for the cover, so every card lines up
-TEXT_HEIGHT = 70  # fixed height for the two lines of text
+COVER_HEIGHT = 170  # fixed height for the cover, so every card lines up
+TEXT_HEIGHT = 80  # fixed height for the two lines of text
 STRIP_COVER_SIZE = 100  # cover width in the gradient preview
 
 
