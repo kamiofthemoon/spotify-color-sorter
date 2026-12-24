@@ -40,10 +40,6 @@ def _reorder_original(result, exporter, ordered) -> None:
 
 def render(result, exporter, can_modify) -> None:
     """Show the method, a preview strip, the score, and the save options."""
-    if result is None:
-        st.info("Run the analysis first.")
-        return
-
     method = st.radio("Method", METHODS, horizontal=True)
     ordered, score = _order_and_score(result, method)
 

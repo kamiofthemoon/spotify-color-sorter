@@ -47,14 +47,10 @@ def _get_result(
 
 
 def _render_tabs(result: AnalysisResult, exporter: Exporter, can_modify: bool) -> None:
-    """Show the four tabs; a tab without render() is not implemented yet."""
-    for tab, (name, module) in zip(st.tabs(list(TABS)), TABS.items()):
+    """Show the four tabs; all have the same render() function."""
+    for tab, module in zip(st.tabs(list(TABS)), TABS.values()):
         with tab:
-            render_tab = getattr(module, "render", None)
-            if render_tab is None:
-                st.info(f"{name} tab not implemented yet.")
-            else:
-                render_tab(result, exporter, can_modify)
+            module.render(result, exporter, can_modify)
 
 
 def render(client: SpotifyClient, playlist: Playlist, conn: sqlite3.Connection) -> None:
