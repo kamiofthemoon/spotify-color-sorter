@@ -39,22 +39,20 @@ def _reorder_original(result, exporter, ordered) -> None:
 
 
 def render(result, exporter, can_modify) -> None:
-    """Show the method, a preview strip, the score, and the save options."""
+    """Show the method, the score, the save options and the ordered covers."""
     method = st.radio("Method", METHODS, horizontal=True)
     ordered, score = _order_and_score(result, method)
-
     st.caption(f"Smoothness: {score:.1f} (lower is smoother)")
-    cover_strip(ordered)
 
     # Reordering changes the source playlist, so it needs Liked Songs to be
     # excluded and the user to own (or collaborate on) the playlist.
-    can_reorder = can_modify and result.source.id != LIKED_SONGS_ID
-    if not can_reorder:
-        _save_as_new(result, exporter, ordered)
-        return
+    mode = "New playlist"
+    if can_modify and result.source.id != LIKED_SONGS_ID:
+        mode = st.radio("Save as", ["New playlist", "Reorder original"])
 
-    mode = st.radio("Save as", ["New playlist", "Reorder original"])
     if mode == "New playlist":
         _save_as_new(result, exporter, ordered)
     else:
         _reorder_original(result, exporter, ordered)
+
+    cover_strip(ordered)
