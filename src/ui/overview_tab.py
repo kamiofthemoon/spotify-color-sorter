@@ -46,14 +46,14 @@ def _color_wheel(palette_points: list[tuple[float, float]]) -> None:
     st.plotly_chart(fig, width="stretch")
 
 
-def render(result, exporter) -> None:  # pylint: disable=unused-argument
+def render(result, exporter, can_modify) -> None:  # pylint: disable=unused-argument
     """Show the cover grid and the two color charts."""
     if result is None:
         st.info("Run the analysis first.")
         return
 
     st.subheader("Covers")
-    cover_grid(result.tracks, key_prefix="overview")
+    cover_grid(result.tracks)
 
     left, right = st.columns(2)
     with left:
