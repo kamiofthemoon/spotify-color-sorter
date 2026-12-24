@@ -6,8 +6,9 @@ from src.spotify.models import Track
 
 TRACK_URL = "https://open.spotify.com/track/{track_id}"
 
-COVER_HEIGHT = 170  # fixed height for the cover, so every card lines up
+COVER_HEIGHT = 210  # fixed height for the cover, so every card lines up
 TEXT_HEIGHT = 70  # fixed height for the two lines of text
+STRIP_COVER_SIZE = 100  # cover width in the gradient preview
 
 
 def card(image_url: str | None, title: str, subtitle: str):
@@ -28,7 +29,7 @@ def card(image_url: str | None, title: str, subtitle: str):
     return box
 
 
-def cover_grid(tracks: list[Track], columns: int = 5) -> None:
+def cover_grid(tracks: list[Track], columns: int = 7) -> None:
     """Show tracks as cards, each linking to its track on Spotify."""
     for start in range(0, len(tracks), columns):
         row = tracks[start : start + columns]
@@ -41,11 +42,11 @@ def cover_grid(tracks: list[Track], columns: int = 5) -> None:
 
 
 def cover_strip(tracks: list[Track]) -> None:
-    """Show covers in a single horizontal row, each linking to its track."""
-    cells = st.columns(len(tracks)) if tracks else []
-    for cell, track in zip(cells, tracks):
-        url = TRACK_URL.format(track_id=track.id)
-        cell.image(track.image_url, width="stretch", link=url)
+    """Show small covers in order, on as many rows as needed."""
+    with st.container(horizontal=True, gap="small"):
+        for track in tracks:
+            url = TRACK_URL.format(track_id=track.id)
+            st.image(track.image_url, width=STRIP_COVER_SIZE, link=url)
 
 
 def save_form(default_name: str) -> tuple[str, bool]:
