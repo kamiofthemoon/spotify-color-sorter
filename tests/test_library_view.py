@@ -42,5 +42,26 @@ def test_every_playlist_can_be_opened():
 def test_opening_a_read_only_playlist_sets_session_state():
     app = _run()
     # "Read only" belongs to someone else; opening it must still work
-    app.button(key="playlist_p2").click().run()
+    app.button(key="open_p2").click().run()
     assert app.session_state["selected"].id == "p2"
+
+
+def test_each_playlist_has_a_listen_link_to_spotify():
+    app = _run()
+    urls = [link.url for link in app.link_button]
+    # Liked Songs links to the collection page, real playlists to their id
+    assert "open.spotify.com/collection/tracks" in urls[0]
+    assert "open.spotify.com/playlist/p1" in urls[1]
+
+
+def test_cards_show_the_track_count():
+    app = _run()
+    captions = [c.value for c in app.caption]
+    assert "Your saved tracks" in captions  # Liked Songs
+    assert "3 tracks" in captions  # a real playlist
+
+
+def test_liked_songs_without_a_cover_shows_a_placeholder():
+    app = _run()
+    # Liked Songs has no image_url, so it falls back to the 💚 placeholder
+    assert any("💚" in md.value for md in app.markdown)
