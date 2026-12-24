@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from src.ui.components import cover_grid
+from src.ui.components import cover_grid, grid_cells
 from src.ui.preset_style import preset_label, used_presets
 
 COLUMNS = 3
@@ -11,37 +11,23 @@ COLUMNS = 3
 def _selected_presets(counts: dict[str, int]) -> list[str]:
     """Show a checkbox per non-empty preset; return the checked names."""
     chosen = []
-    names = used_presets(counts)
-    for start in range(0, len(names), COLUMNS):
-        cells = st.columns(COLUMNS)
-        for cell, name in zip(cells, names[start : start + COLUMNS]):
-            if cell.checkbox(preset_label(name, counts[name]), key=f"preset_{name}"):
-                chosen.append(name)
+    for cell, name in grid_cells(used_presets(counts), COLUMNS):
+        if cell.checkbox(preset_label(name, counts[name]), key=f"preset_{name}"):
+            chosen.append(name)
     return chosen
 
 
-def _preview(result, chosen: list[str]) -> None:
-    """Show the covers of each chosen preset, like the color picker does."""
-    for name in chosen:
-        tracks = result.preset_tracks.get(name, [])
-        st.subheader(preset_label(name, len(tracks)))
-        cover_grid(tracks)
-
-
-def _create_playlists(result, exporter, chosen: list[str]) -> None:
-    """Create one playlist per chosen preset."""
-    for name in chosen:
-        tracks = result.preset_tracks.get(name, [])
-        exporter.save_as_new(
-            result.source, name, tracks, f"{result.source.name} · {name}"
-        )
-    st.success(f"Saved {len(chosen)} playlist(s).")
-
-
-def render(result, exporter, can_modify) -> None:  # pylint: disable=unused-argument
-    """Show the preset checkboxes and a button to create the playlists."""
+def render(result, exporter) -> None:
+    """Show the presets, a button that saves the chosen ones and their covers."""
     st.write("Pick one or more colors to turn into playlists.")
     chosen = _selected_presets(result.preset_counts)
+
     if st.button("Create playlists", disabled=not chosen):
-        _create_playlists(result, exporter, chosen)
-    _preview(result, chosen)
+        for name in chosen:
+            title = f"{result.source.name} · {name}"
+            exporter.save_as_new(result.source, name, result.preset_tracks[name], title)
+        st.success(f"Saved {len(chosen)} playlist(s).")
+
+    for name in chosen:
+        st.subheader(preset_label(name, result.preset_counts[name]))
+        cover_grid(result.preset_tracks[name])
