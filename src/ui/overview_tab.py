@@ -26,8 +26,17 @@ def _color_wheel(palette_points: list[tuple[float, float]]) -> None:
         return
     hues = [hue for hue, _ in palette_points]
     saturations = [saturation for _, saturation in palette_points]
-    fig = px.scatter_polar(theta=hues, r=saturations)
-    fig.update_layout(polar={"radialaxis": {"range": [0, 1]}})
+    # the HSV scale paints each point in its own hue, matching the wheel
+    fig = px.scatter_polar(
+        theta=hues,
+        r=saturations,
+        color=hues,
+        color_continuous_scale="HSV",
+        range_color=[0, 360],
+        range_r=[0, 1],
+    )
+    fig.update_traces(marker_size=10)
+    fig.update_layout(polar_bgcolor="rgba(0,0,0,0)", coloraxis_showscale=False)
     st.plotly_chart(fig, width="stretch")
 
 
