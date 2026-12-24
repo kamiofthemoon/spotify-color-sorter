@@ -18,27 +18,23 @@ TABS = {
 }
 
 
-def _run_analysis(
-    client: SpotifyClient, playlist: Playlist, conn: sqlite3.Connection
-) -> AnalysisResult:
-    """Analyze the playlist and show a progress bar."""
-    progress_bar = st.progress(0.0, text="Analyzing covers…")
+def _run_analysis(client, playlist, conn, slot):
+    """Analyze the playlist, showing a progress bar inside `slot`."""
+    progress_bar = slot.progress(0.0, text="Analyzing covers…")
 
-    def on_progress(done: int, total: int) -> None:
+    def on_progress(done, total):
         progress_bar.progress(done / total, text=f"Analyzing covers… {done}/{total}")
 
     result = analyze(client, playlist, conn, on_progress)
-    progress_bar.empty()
+    slot.empty()
     return result
 
 
-def _get_result(
-    client: SpotifyClient, playlist: Playlist, conn: sqlite3.Connection
-) -> AnalysisResult:
-    """Result kept from the last rerun, or a new analysis for another playlist."""
+def _get_result(client, playlist, conn):
+    slot = st.empty()
     result = st.session_state.get("result")
     if result is None or result.source != playlist:
-        result = _run_analysis(client, playlist, conn)
+        result = _run_analysis(client, playlist, conn, slot)
         st.session_state.result = result
     return result
 
