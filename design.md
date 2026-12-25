@@ -389,7 +389,7 @@ Each tab is a file with a `render()` function that receives the `AnalysisResult`
 | --- | --- | --- |
 | Overview | `overview_tab.py` | a preset distribution bar chart, the color wheel (angle = hue, radius = saturation), and all covers |
 | Presets | `presets_tab.py` | check one or more colors, see their covers and create one playlist per color |
-| Color picker | `picker_tab.py` | pick a color and a tolerance, see the closest covers and save them |
+| Color picker | `picker_tab.py` | pick a color, or take one from a cover, set a tolerance, then see the closest covers and save them |
 | Gradient | `gradient_tab.py` | choose a method, compare the smoothness, then save a new playlist or reorder the original |
 
 Nothing is written to Spotify until the user explicitly clicks a save or reorder button. Reordering the original playlist also requires checking a confirmation box, and "Undo reorder" restores the previous order. Liked Songs and playlists the user cannot modify can only be saved as new playlists.
@@ -403,6 +403,8 @@ The `color_key` of a saved playlist is the preset name (`"Red"`), the picked col
 | `components.card(image_url, title, subtitle)` | draws a card and returns it, so the caller can add buttons |
 | `components.cover_grid(tracks)` | cards with a "Listen" link to each track |
 | `components.cover_strip(tracks)` | small covers in order, each linking to its track |
+| `components.cover_picker(tracks)` | clickable covers, one per album; returns the id of the chosen album |
+| `components.palette_swatches(palette)` | the colors of a cover, each with a button; returns the HEX of the clicked one |
 | `components.save_form(result, exporter, color_key, tracks)` | an editable name and a "Save" button |
 | `preset_style.PRESET_STYLES` | the emoji and chart color of each preset |
 | `preset_label(name, count)` | presets with at least one track; labels such as `🔴 Red · 34` |
