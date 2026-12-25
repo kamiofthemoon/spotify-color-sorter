@@ -12,6 +12,7 @@ NO_COVER = Image.new("RGB", (300, 300), "#1db954")  # square, like real covers
 
 # fixed sizes (px) keep the cards aligned and in proportion to their text
 CARD_WIDTH = 194
+COVER_SIZE = 164
 TITLE_HEIGHT = 70
 SUBTITLE_HEIGHT = 38
 STRIP_COVER_SIZE = 55
@@ -19,14 +20,9 @@ STRIP_COVER_SIZE = 55
 
 def card(image_url: str | None, title: str, subtitle: str):
     """Draw a card and return it, so the caller can add buttons."""
-    box = st.container(
-        border=True,
-        width=CARD_WIDTH,
-        height="stretch",
-        vertical_alignment="distribute",
-        gap="xsmall",
-    )
-    box.image(image_url or NO_COVER, width="stretch")
+    box = st.container(border=True, width=CARD_WIDTH, gap="xsmall")
+    with box.container(height=COVER_SIZE, border=False, vertical_alignment="center"):
+        st.image(image_url or NO_COVER, width="stretch")
     with box.container(height=TITLE_HEIGHT, border=False):
         st.markdown(f"**{title.strip() or 'Untitled'}**")
     with box.container(height=SUBTITLE_HEIGHT, border=False):
