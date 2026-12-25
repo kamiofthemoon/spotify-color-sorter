@@ -26,6 +26,12 @@ def test_picker_saves_the_close_covers(app, exporter):
     assert exporter.saved == [("#ff0000", "My mix · #ff0000")]
 
 
+def test_picker_takes_a_color_from_a_track(app):
+    app.selectbox[0].select_index(0).run()
+    find_button(app, "#ff0000").click().run()
+    assert app.color_picker[0].value == "#ff0000"
+
+
 def test_nothing_to_save_without_matches(app):
     app.color_picker[0].set_value("#0000ff").run()
     assert not app.button
