@@ -97,7 +97,7 @@ def test_reds_are_not_split(method):
     assert positions == list(range(positions[0], positions[0] + len(REDS)))
 
 
-# neutral covers follow the colorful ones, dark to light; tracks without palette last
+# neutral covers follow the colorful ones, dark to light; tracks without a palette last
 @pytest.mark.parametrize("method", METHODS)
 def test_neutral_and_missing_at_the_end(method):
     tracks, palettes = _setup_data()
