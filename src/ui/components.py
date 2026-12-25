@@ -1,6 +1,7 @@
 """Shared Streamlit widgets used by several views."""
 
 from collections.abc import Iterator
+from PIL import Image
 
 import streamlit as st
 
@@ -8,10 +9,11 @@ from src.spotify.models import Track
 
 TRACK_URL = "https://open.spotify.com/track/{track_id}"
 
-# fixed heights (px) keep the cards of a row aligned
-COVER_HEIGHT = 176
-TITLE_HEIGHT = 45
-SUBTITLE_HEIGHT = 25
+NO_COVER = Image.new("RGB", (300, 300), "#1db954")  # square, like real covers
+
+# fixed heights (px) keep the text of a row aligned
+TITLE_HEIGHT = 68
+SUBTITLE_HEIGHT = 40
 STRIP_COVER_SIZE = 55
 
 
@@ -23,14 +25,12 @@ def grid_cells(items: list, columns: int) -> Iterator[tuple]:
 
 def card(image_url: str | None, title: str, subtitle: str):
     """Draw a card and return it, so the caller can add buttons."""
-    box = st.container(border=True)
-    with box.container(height=COVER_HEIGHT, border=False):
-        if image_url:
-            st.image(image_url, width="stretch")
-        else:
-            st.markdown("# 💚")
+    box = st.container(
+        border=True, height="stretch", vertical_alignment="distribute", gap="xsmall"
+    )
+    box.image(image_url or NO_COVER, width="stretch")
     with box.container(height=TITLE_HEIGHT, border=False):
-        st.markdown(f"**{title}**")
+        st.markdown(f"**{title.strip() or 'Untitled'}**")
     with box.container(height=SUBTITLE_HEIGHT, border=False):
         st.caption(subtitle)
     return box

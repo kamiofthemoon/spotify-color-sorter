@@ -31,4 +31,9 @@ def test_listen_links_to_spotify(app):
 
 
 def test_missing_cover_gets_a_placeholder(app):
-    assert app.markdown[0].value == "# 💚"
+    assert len(app.get("image")) == 2
+
+
+def test_playlist_without_a_name():
+    app = run_app(library_view.render, FakeClient([make_playlist(name=" ")]))
+    assert app.markdown[1].value == "**Untitled**"
