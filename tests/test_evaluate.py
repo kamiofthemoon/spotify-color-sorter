@@ -185,4 +185,4 @@ def test_print_summary_output(capsys):
     out = capsys.readouterr().out
     assert out.count("50.0%") == 2 * len(VARIANTS)
     assert "Brown -> Orange: 1" in out
-    assert "Skipped 1 covers: Album X" in out
+    assert "Skipped 1 cover(s): Album X" in out
