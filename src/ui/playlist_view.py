@@ -49,6 +49,8 @@ def render(client: SpotifyClient, playlist: Playlist, conn: sqlite3.Connection) 
     if st.button("← Back to library"):
         st.session_state.selected = None
         st.session_state.result = None  # reopening reads the playlist again
+        st.session_state.pop("picked_album", None)  # forget the color-picker choice
+        st.session_state.pop("choosing_cover", None)
         st.rerun()
 
     st.header(playlist.name)
