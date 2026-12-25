@@ -152,7 +152,7 @@ def print_summary(results, failed):
             print(f"    {expected} -> {predicted}: {count}")
 
     if failed:
-        print(f"\nSkipped {len(failed)} covers: {', '.join(failed)}")
+        print(f"\nSkipped {len(failed)} cover(s): {', '.join(failed)}")
 
 
 def main():
