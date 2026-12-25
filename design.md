@@ -485,6 +485,13 @@ pre-commit install --hook-type commit-msg
 - `snapshot_id` is read right before reordering, not taken from the `Playlist` loaded earlier, which may be minutes old.
 - Episodes, local files and unavailable items cannot be part of a gradient, so they are moved to the end of the playlist, in their current order.
 
+**Interface**
+
+- Cards have a fixed width and wrap onto as many rows as needed. With `st.columns`, covers grew on wide screens and the text looked too small next to them.
+- The loading bar is drawn in a slot (`st.empty`) that exists on every run. Without it, the elements below would change position after the analysis and the first click would send the user back to the first tab.
+- The bar is removed only after the tabs are drawn. Until then, Streamlit may still show parts of the previous page.
+- After "Log out" the app waits for a click. Showing the library right away would start a new login.
+
 **Local data and log out**
 
 - Log out empties the tables instead of deleting `cache.db`: the app keeps one connection open, and an open file cannot be deleted on Windows. `VACUUM` then rewrites the file, so deleted rows do not stay on disk. The Spotify developer policy asks apps to delete user data after the user disconnects.
