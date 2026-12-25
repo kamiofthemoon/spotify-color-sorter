@@ -1,21 +1,21 @@
 # App
-streamlit
-spotipy>=2.26
-requests
-python-dotenv
+streamlit==1.67.0
+spotipy==2.26.0
+requests==2.34.2
+python-dotenv==1.2.4
 
 # Image and color processing
-pillow
-numpy
-scikit-learn
-scikit-image
-colorthief
+pillow==13.0.0
+numpy==2.5.5
+scikit-learn==1.9.1
+scikit-image==0.26.0
+colorthief==0.2.1
 
 # Charts
-plotly
+plotly==7.1.0
 
 # Development
-pytest
+pytest==9.2.0
 black==26.10.1
 pylint==4.1.4
-pre-commit
+pre-commit==4.7.0
