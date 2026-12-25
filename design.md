@@ -334,7 +334,82 @@ Errors from Spotify itself (for example HTTP 429) arrive as `SpotifyException`.
 
 ### 2.6 User interface (`src/ui/`, `main.py`)
 
-_To be completed: pages, tabs, shared components, UI flow._
+The Streamlit layer. Shows data and handles user interactions; the logic is done by `services/`, `colors/` and `sorting/`. It uses only Streamlit components and the theme from `.streamlit/config.toml`, and has no custom HTML or CSS.
+
+#### Navigation
+
+Streamlit runs the whole script again after every click, so the app remembers where the user is in `st.session_state`:
+
+| Key | Value | Meaning |
+| --- | --- | --- |
+| `selected` | `Playlist` or `None` | the open playlist; without one, the library is shown |
+| `result` | `AnalysisResult` or `None` | the analysis of the open playlist, so it runs only once |
+
+```
+login → library → Open → analysis (loading bar) → four tabs
+           ↑                                          │
+           └────────────── Back to library ───────────┘
+```
+
+"Back to library" clears both keys, so reopening a playlist fetches fresh data from Spotify.
+
+#### Entry point (`main.py`)
+
+| Function | What it does |
+| --- | --- |
+| `get_client()`, `get_connection()` | create the Spotify client and the database connection once (`@st.cache_resource`) |
+| `connect()` | returns the client, or shows which .env variables are missing and stops |
+| `show_page(client, conn)` | shows the whole library or the current playlist |
+| `main()` | page setup, title, "Log out", the page and the "Content provided by Spotify" footer |
+
+"Log out" calls `log_out(conn)`, clears `st.session_state` and `st.cache_resource`, then waits for "Log in again".
+
+`main()` turns errors into messages:
+
+| Error | Message |
+| --- | --- |
+| HTTP 401, 403, 429 | a user-friendly message from ERROR_MESSAGES with a short fix |
+| other `SpotifyException` | the status and message from Spotify |
+| `SpotifyOauthError`, `requests.RequestException` | "Cannot reach Spotify" |
+
+#### Views
+
+| File | What it shows |
+| --- | --- |
+| `library_view.py` | Liked Songs first, then all playlists, as cards with "Open" and "Listen" buttons |
+| `playlist_view.py` | the back button, the playlist name, the loading bar and the four tabs |
+
+Any playlist in the library can be opened. Only those the user can modify can also be reordered.
+
+#### Tabs
+
+Each tab is a file with a `render()` function that receives the `AnalysisResult` and, if it saves something, the `Exporter`.
+
+| Tab | File | What the user can do |
+| --- | --- | --- |
+| Overview | `overview_tab.py` | a preset distribution bar chart, the color wheel (angle = hue, radius = saturation), and all covers |
+| Presets | `presets_tab.py` | check one or more colors, see their covers and create one playlist per color |
+| Color picker | `picker_tab.py` | pick a color and a tolerance, see the closest covers and save them |
+| Gradient | `gradient_tab.py` | choose a method, compare the smoothness, then save a new playlist or reorder the original |
+
+Nothing is written to Spotify until the user explicitly clicks a save or reorder button. Reordering the original playlist also requires checking a confirmation box, and "Undo reorder" restores the previous order. Liked Songs and playlists the user cannot modify can only be saved as new playlists.
+
+The `color_key` of a saved playlist is the preset name (`"Red"`), the picked color (`"#1db954"`) or `"gradient"`.
+
+#### Shared code
+
+| Name | What it does |
+| --- | --- |
+| `components.card(image_url, title, subtitle)` | draws a card and returns it, so the caller can add buttons |
+| `components.cover_grid(tracks)` | cards with a "Listen" link to each track |
+| `components.cover_strip(tracks)` | small covers in order, each linking to its track |
+| `components.save_form(result, exporter, color_key, tracks)` | an editable name and a "Save" button |
+| `preset_style.PRESET_STYLES` | the emoji and chart color of each preset |
+| `preset_label(name, count)` | presets with at least one track; labels such as `🔴 Red · 34` |
+
+#### Demo and tests
+
+`scripts/ui_demo.py` runs the same pages with a fake account, so the interface can be tried without a Spotify login. The tests use Streamlit's `AppTest`, with the fake client and exporter from `tests/fakes.py`.
 
 ## 3. Database schema
 
