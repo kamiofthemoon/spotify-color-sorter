@@ -5,6 +5,9 @@ from textwrap import shorten
 from PIL import Image
 import streamlit as st
 
+from src.colors.conversion import rgb_to_hex
+from src.colors.extraction import Palette
+
 from src.spotify.models import Track
 
 TRACK_URL = "https://open.spotify.com/track/{track_id}"
@@ -17,6 +20,7 @@ COVER_SIZE = 164
 MAX_TITLE_LENGTH = 40
 MAX_SUBTITLE_LENGTH = 26
 STRIP_COVER_SIZE = 55
+SWATCH_SIZE = 90
 
 
 def card(image_url: str | None, title: str, subtitle: str):
@@ -46,6 +50,19 @@ def cover_strip(tracks: list[Track]) -> None:
         for track in tracks:
             url = TRACK_URL.format(track_id=track.id)
             st.image(track.image_url, width=STRIP_COVER_SIZE, link=url)
+
+
+def palette_swatches(palette: Palette) -> str | None:
+    """Show the palette's colors; return the HEX of the one clicked, if any."""
+    clicked = None
+    with st.container(horizontal=True):
+        for i, color in enumerate(palette.colors):
+            value = rgb_to_hex(color.rgb)
+            with st.container(width=SWATCH_SIZE):
+                st.image(Image.new("RGB", (SWATCH_SIZE, SWATCH_SIZE // 2), color.rgb))
+                if st.button(value, key=f"swatch_{i}", width="stretch"):
+                    clicked = value
+    return clicked
 
 
 def save_form(result, exporter, color_key: str, tracks: list[Track]) -> None:
