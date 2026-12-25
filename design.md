@@ -60,6 +60,7 @@ A track is **unusable** if it is a podcast episode, a local file, unavailable, o
 | `playlist_tracks(id)` | `list[Track]` | usable tracks, in order |
 | `playlist_uris(id)` | `list[str \| None]` | every position kept (duplicates, episodes, local files); `None` for a null item |
 | `snapshot_id(id)` | `str` | the playlist's current version, read right before reordering |
+| `album_image_url(id)` | `str \| None` | the album's cover at 300 px, or `None` if it has none; used by the evaluation |
 | `create_playlist(name, description="")` | playlist id | always private |
 | `add_tracks(id, uris)` | `None` | appended in batches of 100, in order |
 | `replace_tracks(id, uris)` | `None` | replaces all content; only for generated playlists |
@@ -469,6 +470,8 @@ pre-commit install --hook-type commit-msg
 - A playlist's track count is in `items.total`; the old `tracks` field is missing.
 - Playlists are created with `POST /me/playlists` through spotipy's internal `_post`, because spotipy 2.26 still calls the removed `POST /users/{id}/playlists`. All other playlist methods of spotipy 2.26 already use `/playlists/{id}/items`.
 - HTTP 429 (too many requests) is retried by spotipy 3 times, waiting for `Retry-After`. After that it raises `SpotifyException` with status 429; code that calls the client should catch it and show a "try again later" message.
+- The limit is counted per app (Client ID), not per user, so everyone using the same app shares it. Reordering a large playlist uses one request per move, so repeated reorders and undos use up the limit quickly.
+- When the limit is exceeded by a lot, Spotify can ask for a very long wait (`Retry-After` of many hours). spotipy waits for it, so the app seems frozen and the 429 message never appears; the only fix is to stop the app and try again after the wait.
 
 **Reordering**
 
@@ -518,6 +521,13 @@ pre-commit install --hook-type commit-msg
 ## 6. Evaluation results
 
 The palette extraction and the color presets were evaluated on 100 album covers labeled by hand in `data/labels.csv` (one to three presets per cover). The labels are used only for evaluation and never by the application. The evaluation is run with `python -m scripts.evaluate`.
+
+**Label format.** `labels.csv` has the columns `album_id`, `album_name`, `artist`, `spotify_url` and `expected_colors`. `expected_colors` holds preset names (`Red`, `Orange`, `Yellow`, `Green`, `Blue`, `Purple`, `Pink`, `Brown`, `Black`, `White`, `Gray`) joined by `;` with no spaces, e.g. `Black;Blue`. The labels follow the same rules as `classify_palette`:
+
+- every color that covers about a quarter of the cover or more is included;
+- if no color reaches a quarter, only the dominant color is included;
+- a clear colored detail on a neutral background is added as an accent;
+- the dominant color comes first, the others follow from the largest area to the smallest, and the accent comes last.
 
 Four variants were compared: k-means and median cut extraction, each classified with and without saturation weighting. Two scores are reported for each variant. Accuracy is the share of covers whose predicted presets match the labels exactly. Overlap is the mean Jaccard index between predicted and labeled presets, which also gives credit for partly correct predictions.
 
