@@ -2,18 +2,17 @@
 
 import streamlit as st
 
-from src.ui.components import cover_grid, grid_cells
+from src.ui.components import cover_grid
 from src.ui.preset_style import preset_label, used_presets
-
-COLUMNS = 3
 
 
 def _selected_presets(counts: dict[str, int]) -> list[str]:
     """Show a checkbox per non-empty preset; return the checked names."""
     chosen = []
-    for cell, name in grid_cells(used_presets(counts), COLUMNS):
-        if cell.checkbox(preset_label(name, counts[name]), key=f"preset_{name}"):
-            chosen.append(name)
+    with st.container(horizontal=True):
+        for name in used_presets(counts):
+            if st.checkbox(preset_label(name, counts[name]), key=f"preset_{name}"):
+                chosen.append(name)
     return chosen
 
 

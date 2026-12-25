@@ -1,6 +1,5 @@
 """Shared Streamlit widgets used by several views."""
 
-from collections.abc import Iterator
 from PIL import Image
 
 import streamlit as st
@@ -11,22 +10,21 @@ TRACK_URL = "https://open.spotify.com/track/{track_id}"
 
 NO_COVER = Image.new("RGB", (300, 300), "#1db954")  # square, like real covers
 
-# fixed heights (px) keep the text of a row aligned
-TITLE_HEIGHT = 68
-SUBTITLE_HEIGHT = 40
+# fixed sizes (px) keep the cards aligned and in proportion to their text
+CARD_WIDTH = 194
+TITLE_HEIGHT = 70
+SUBTITLE_HEIGHT = 38
 STRIP_COVER_SIZE = 55
-
-
-def grid_cells(items: list, columns: int) -> Iterator[tuple]:
-    """Yield (cell, item) pairs, filling a grid row by row."""
-    for start in range(0, len(items), columns):
-        yield from zip(st.columns(columns), items[start : start + columns])
 
 
 def card(image_url: str | None, title: str, subtitle: str):
     """Draw a card and return it, so the caller can add buttons."""
     box = st.container(
-        border=True, height="stretch", vertical_alignment="distribute", gap="xsmall"
+        border=True,
+        width=CARD_WIDTH,
+        height="stretch",
+        vertical_alignment="distribute",
+        gap="xsmall",
     )
     box.image(image_url or NO_COVER, width="stretch")
     with box.container(height=TITLE_HEIGHT, border=False):
@@ -36,13 +34,13 @@ def card(image_url: str | None, title: str, subtitle: str):
     return box
 
 
-def cover_grid(tracks: list[Track], columns: int = 7) -> None:
+def cover_grid(tracks: list[Track]) -> None:
     """Show tracks as cards, each linking to its track on Spotify."""
-    for cell, track in grid_cells(tracks, columns):
-        with cell:
+    with st.container(horizontal=True):
+        for track in tracks:
             box = card(track.image_url, track.name, ", ".join(track.artists))
-        url = TRACK_URL.format(track_id=track.id)
-        box.link_button("Listen", url, width="stretch")
+            url = TRACK_URL.format(track_id=track.id)
+            box.link_button("Listen", url, width="stretch")
 
 
 def cover_strip(tracks: list[Track]) -> None:
