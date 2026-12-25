@@ -47,7 +47,7 @@ class Palette:
 
     @property
     def dominant(self) -> PaletteColor:
-        """Return the most dominant color in this palette."""
+        """Return the dominant color of this palette."""
         return self.colors[0]
 
     def to_dict(self) -> dict:
@@ -75,7 +75,7 @@ def _pixels(image: Image.Image) -> tuple[np.ndarray, np.ndarray]:
     # convert the image pixels into a NumPy array
     rgb_pixels = np.asarray(image, dtype=float).reshape(-1, 3)
 
-    # convert RGB pixels to LAB
+    # convert RGB pixels to Lab
     lab_pixels = rgb2lab(rgb_pixels.reshape(1, -1, 3) / 255).reshape(-1, 3)
 
     return rgb_pixels, lab_pixels
@@ -99,7 +99,7 @@ def extract_palette(image: Image.Image, k: int = 5) -> Palette:
         share = float(msk.mean())  # mean of True/False = fraction of pixels
         # calculate the average RGB color
         rgb = tuple(int(round(value)) for value in rgb_pixels[msk].mean(axis=0))
-        # convert the RGB color to LAB
+        # convert the RGB color to Lab
         lab = rgb_to_lab(rgb)
 
         color = PaletteColor(rgb=rgb, lab=lab, share=share)

@@ -36,7 +36,7 @@ def test_symmetry():
     assert delta_e(lab1=c1, lab2=c2) == pytest.approx(delta_e(lab1=c2, lab2=c1))
 
 
-# verify if the formula CIEDE2000 is applied
+# check that the CIEDE2000 formula is applied
 def test_ciede2000_reference_pair():
     c1 = (50.0, 2.6772, -79.7751)
     c2 = (50.0, 0.0, -82.7485)
