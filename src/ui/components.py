@@ -21,6 +21,7 @@ MAX_TITLE_LENGTH = 40
 MAX_SUBTITLE_LENGTH = 26
 STRIP_COVER_SIZE = 55
 SWATCH_SIZE = 90
+PICK_COVER_SIZE = 90
 
 
 def card(image_url: str | None, title: str, subtitle: str):
@@ -50,6 +51,22 @@ def cover_strip(tracks: list[Track]) -> None:
         for track in tracks:
             url = TRACK_URL.format(track_id=track.id)
             st.image(track.image_url, width=STRIP_COVER_SIZE, link=url)
+
+
+def cover_picker(tracks: list[Track]) -> str | None:
+    """Show one clickable cover per album; return the id of the chosen album."""
+    chosen = None
+    with st.container(horizontal=True, gap="small"):
+        seen = set()
+        for track in tracks:
+            if track.album_id in seen:
+                continue
+            seen.add(track.album_id)
+            with st.container(width=PICK_COVER_SIZE):
+                st.image(track.image_url or NO_COVER, width="stretch")
+                if st.button("Pick", key=f"pick_{track.album_id}", width="stretch"):
+                    chosen = track.album_id
+    return chosen
 
 
 def palette_swatches(palette: Palette) -> str | None:
